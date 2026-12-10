@@ -9,6 +9,8 @@ import time
 
 import numpy as np
 
+from .elf import Elf
+
 BALL, SNOWMAN, GIFT = "ball", "snowman", "gift"
 REST, HELD, FLY = 0, 1, 2
 FLOOR = "floor"
@@ -63,6 +65,7 @@ class Body:
         self.age = 0.0          # hediye: yaşı (s)
         self.open_t = 0.0       # hediye: açılma animasyonu ilerlemesi (s)
         self.sink_t = 0.0       # hediye: kara batma ilerlemesi (s)
+        self.claimed = False    # hediye: bir cüce almaya geliyor
 
     @property
     def busy(self):
@@ -139,6 +142,8 @@ class Bodies:
         self.debris = []        # saçılan süsler: havuç, kömür, dal, atkı parçası
         self.on_smash = None    # parçalanınca araca yük eklemek için geri çağrı
         self.on_gift_open = None    # hediye açılınca sürpriz için geri çağrı
+        self.elf = None             # fazla hediyeyi götüren cüce (aynı anda en çok bir)
+        self.elf_queue = []         # sırada bekleyen kutular
 
     # ------------------------------------------------------------------
     # Yardımcılar
@@ -364,13 +369,14 @@ class Bodies:
     # Hediyeler
     # ------------------------------------------------------------------
     def unopened_gifts(self):
-        return [b for b in self.items if b.kind == GIFT and not b.busy]
+        """Açılmamış ve henüz bir cücenin almaya gelmediği kutular."""
+        return [b for b in self.items if b.kind == GIFT and not b.busy and not b.claimed]
 
     def add_gift(self, x, y, vx=0.0):
-        """Kızaktan düşen kutu; en çok GIFT_MAX açılmamış kutu kalır (fazlası batar)."""
+        """Kızaktan düşen kutu; en çok GIFT_MAX açılmamış kutu kalır (fazlasını cüce götürür)."""
         gifts = self.unopened_gifts()
         while len(gifts) >= GIFT_MAX:
-            self.sink_gift(min(gifts, key=lambda g: g.id))
+            self.claim_gift(min(gifts, key=lambda g: g.id))
             gifts = self.unopened_gifts()
         b = Body(GIFT, x, y, [mass_for(GIFT_R)])
         b.vx, b.vy = vx, 40.0
@@ -385,6 +391,68 @@ class Bodies:
         self._mark(b)
         if self.on_gift_open is not None:
             self.on_gift_open(b)
+
+    def claim_gift(self, b):
+        """Kutuyu götürmesi için cüce sırasına ekler."""
+        if b.claimed or b.busy:
+            return
+        b.claimed = True
+        self.elf_queue.append(b)
+
+    def gift_ready(self, b, pile):
+        """Cüce için kutu hâlâ o yüzeyde duruyor mu (açılmadı, düşmedi, taşınmadı)."""
+        return (b in self.items and not b.busy and b.state == REST and b is not self.held
+                and self.surface_pile(b) is pile)
+
+    def take_gift(self, b):
+        """Cüce kutuyu kaldırdı: listeden çıkar (cücenin üstünde çizilir)."""
+        self._mark(b)
+        for o in self.above(b):
+            o.support = None
+            self._fall(o)
+        if b in self.items:
+            self.items.remove(b)
+
+    def drop_carried(self, b, x, y):
+        """Cüce kaçarken kutuyu bırakır: kutu yerinde düşer, yeniden açılmayı bekler."""
+        b.state, b.x, b.y = FLY, x, y
+        b.vx, b.vy = 0.0, 0.0
+        b.surface = b.support = None
+        b.last_box = None
+        self.items.append(b)
+        self._mark(b)
+
+    def gift_gone(self, b):
+        b.claimed = False
+
+    def _update_elf(self, dt):
+        """Sıradaki kutu için cüce çağırır, yürütür; bitince sıradakine geçer."""
+        if self.elf is None:
+            while self.elf_queue:
+                g = self.elf_queue[0]
+                if g not in self.items or g.busy or not g.claimed:
+                    self.elf_queue.pop(0)
+                    if g in self.items:
+                        g.claimed = False
+                    continue
+                pile = self.surface_pile(g)
+                if g.state != REST or g is self.held or pile is None or not pile.shown:
+                    return              # kutu henüz bir yüzeye oturmadı: bekler
+                self.elf_queue.pop(0)
+                self.elf = Elf(self, g, self.root(g).surface, pile)
+                break
+            else:
+                return
+        e = self.elf
+        e.update(dt)
+        box = e.bbox()
+        self.w.dirty_rects.append(box)
+        if e.last_box is not None and e.last_box != box:
+            self.w.dirty_rects.append(e.last_box)
+        e.last_box = box
+        if e.done:
+            self.w.dirty_rects.append(box)
+            self.elf = None
 
     def sink_gift(self, b):
         if b.busy:
@@ -407,7 +475,7 @@ class Bodies:
                 self.items.remove(b)
             return True
         if b.age >= GIFT_LIFE and b.state == REST:
-            self.sink_gift(b)
+            self.claim_gift(b)          # çok bekleyen kutuyu da cüce götürür
         return False
 
     def push_gift(self, b, pile, edge_x, direction):
@@ -442,6 +510,7 @@ class Bodies:
     def update(self, dt, pointer, now=None):
         now = time.monotonic() if now is None else now
         self._update_debris(dt)
+        self._update_elf(dt)
         for b in list(self.items):
             if b.kind == GIFT and self._update_gift(b, dt):
                 continue

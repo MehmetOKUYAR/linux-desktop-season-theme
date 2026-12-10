@@ -169,6 +169,8 @@ class World:
         self.bodies.items = []
         self.bodies.debris = []
         self.bodies.held = None
+        self.bodies.elf = None
+        self.bodies.elf_queue = []
         self.layout_changed = True
 
     def branch_box(self, pad=16):

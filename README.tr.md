@@ -45,7 +45,8 @@ geçer, katman odak almaz. Sade bir kış ya da Linux yılbaşı teması olarak 
 - Kar yavaşça erir; tam ekran pencerede ve ekran kilitliyken yağış durur.
 - **Mevsimler:** kış karı, sonbahar yaprak dökümü, ilkbahar kiraz çiçeği ya da aya göre *Otomatik*.
 - **Noel Baba kızağı hediye bırakır** (kışın): kutuya tıklayınca konfeti, kar sağanağı,
-  kardan adama şapka ya da atkı veya "Mutlu Yıllar!" çıkar.
+  kardan adama şapka ya da atkı veya "Mutlu Yıllar!" çıkar. Açılmayan fazla hediyeleri küçük
+  bir cüce gelip götürür.
 - Tepsi menüsü (Türkçe ya da İngilizce), açılışta başlatma, tek örnek, düşük işlemci kullanımı.
 
 ## Ubuntu / Debian'a kurulum (.deb)
@@ -127,8 +128,9 @@ Kışın (ve *Otomatik*'te kış aylarında) Noel Baba'nın kızağı 3 dakikada
 aynı kenardan, farklı bir yükseklikte yeniden girer. İki geçişten birinde 1–3
 hediye bırakır. Kutuya tıklayınca açılır: konfeti, kısa bir kar sağanağı, en yakın kardan adama
 şapka ya da yeni atkı (kalıcı) veya "Mutlu Yıllar!". Kızağa tıklarsanız Noel Baba el sallar ve
-bir kutu daha bırakır. Ekranda en çok 5 açılmamış kutu kalır; eskisi karın içine batar, her kutu
-10 dakika sonra kendiliğinden batar. Kar küreme aracı kutuları ezmez, iter. Sıklığı ya da
+bir kutu daha bırakır. Ekranda en çok 5 açılmamış kutu kalır: fazlası gelince ya da bir kutu 10 dakika
+açılmadan bekleyince küçük bir Noel cücesi gelip en eskisini başının üstünde götürür (cüceye
+tıklarsanız kutuyu bırakıp kaçar). Kar küreme aracı kutuları ezmez, iter. Sıklığı ya da
 hemen göndermeyi tepsideki *Noel Baba* alt menüsünden seçin.
 
 ![Ubuntu masaüstünde geyikli Noel Baba kızağı hediye bırakıyor](docs/santa.gif)

@@ -9,8 +9,9 @@
   second visit it drops 1–3 presents that land on snow, windows or the floor.
 - **Presents:** click one to open it: confetti, a short heavy snow shower, a hat or a new
   scarf for the nearest snowman (saved), or a "Happy New Year!" greeting. At most 5 unopened
-  presents; older ones sink into the snow, and any present sinks after 10 minutes.
-  The snowplow pushes presents instead of crushing them.
+  presents: when a sixth lands, or a present waits 10 minutes, a little Christmas elf walks
+  in, lifts the oldest one over his head and carries it away. Click the elf and he drops it
+  and runs off. The snowplow pushes presents instead of crushing them.
 - Click the sleigh and Santa waves and drops an extra present.
 - New *Santa* tray submenu: every 1/3/5/10 minutes or Off (default 3; first visit about a
   minute after start) and *Send Santa now*; `--santa-now` on the command line.

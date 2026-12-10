@@ -46,7 +46,8 @@ winter or holiday desktop decoration, for example an Ubuntu Christmas desktop.
 - Snow melts slowly; snowfall pauses over fullscreen windows and while the screen is locked.
 - **Seasons:** winter snow, autumn leaves or spring cherry blossoms, or *Auto* by month.
 - **Santa's sleigh drops presents** in winter: click a present for confetti, a snow shower,
-  a hat or scarf for your snowman, or a "Happy New Year!" greeting.
+  a hat or scarf for your snowman, or a "Happy New Year!" greeting. Unopened extra presents
+  are carried away by a little elf.
 - Tray menu (English or Turkish), start at login, single instance, low CPU use.
 
 ## Install on Ubuntu / Debian (.deb)
@@ -129,8 +130,9 @@ In winter (and in *Auto* during winter months) Santa's sleigh visits every 3 min
 time about a minute after start) for 20–30 seconds: it flies across above your windows, leaves
 the screen and comes back from the same side at a different height. Every second visit it drops 1–3 presents. Click a present to open it: confetti, a short snow shower, a hat or a new scarf for
 the nearest snowman (kept), or "Happy New Year!". Click the sleigh and Santa waves and drops
-one more. Up to 5 unopened presents stay on screen; older ones sink into the snow, and any
-present sinks after 10 minutes. The snowplow pushes presents aside instead of crushing them.
+one more. Up to 5 unopened presents stay on screen: when there are more, or a present waits
+10 minutes, a little Christmas elf walks in and carries the oldest one away (click him and he
+drops it and runs). The snowplow pushes presents aside instead of crushing them.
 Change how often Santa comes, or send him now, from the *Santa* tray submenu.
 
 ![Santa's sleigh with reindeer dropping presents on the Ubuntu desktop](docs/santa.gif)

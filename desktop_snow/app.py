@@ -335,6 +335,9 @@ class SnowApp:
         bodies = self.world.bodies
         bodies.held = None
         bodies.items = []
+        bodies.elf_queue = []
+        if bodies.elf is not None:
+            bodies.elf.abort()          # elindeki kutu da gider
         bodies.changed = True
         self._full_redraw = True
         self._input_rects = None
@@ -469,6 +472,10 @@ class SnowApp:
             return True
         if ev.type == Gdk.EventType.BUTTON_PRESS:
             sl = self.sleigh
+            elf = bodies.elf
+            if elf is not None and elf.contains(ev.x_root, ev.y_root):
+                elf.flee()      # cüce kutuyu bırakıp kaçar
+                return True
             if sl is not None and sl.contains(ev.x_root, ev.y_root):
                 sl.click()      # Noel Baba el sallar, bir kutu daha bırakır
                 return True
@@ -529,6 +536,14 @@ class SnowApp:
                 part.union(cairo.RectangleInt(x0, int(pile.y) - top, x1 - x0, top))
             for ox, oy, ow, oh in pile.occluders:
                 part.subtract(cairo.RectangleInt(int(ox), int(oy), int(ow), int(oh)))
+            region.union(part)
+        elf = world.bodies.elf
+        if elf is not None:
+            part = cairo.Region(cairo.RectangleInt(*elf.bbox(pad=8)))   # ≤4 Hz güncellenir: pay
+            pile = elf.pile()
+            if pile is not None:
+                for ox, oy, ow, oh in pile.occluders:
+                    part.subtract(cairo.RectangleInt(int(ox), int(oy), int(ow), int(oh)))
             region.union(part)
         sl = self.sleigh
         if sl is not None and sl.t < sl.duration:
@@ -634,6 +649,11 @@ class SnowApp:
         if plow is not None:
             plow.update(dt, pointer if plow.grab is not None else None)
             box = plow.bbox()
+            elf = self.world.bodies.elf
+            if elf is not None and plow.shown() and plow.surface_pile() is elf.pile():
+                ex = elf.bbox(pad=0)
+                if box[0] < ex[0] + ex[2] and ex[0] < box[0] + box[2]:
+                    elf.hop()           # küreyici geçerken cüce kısa zıplar
             self.world.dirty_rects.append(box)
             if plow.last_box is not None and plow.last_box != box:
                 self.world.dirty_rects.append(plow.last_box)
@@ -769,6 +789,14 @@ class SnowApp:
             # duran gövde, bağlı olduğu yüzey gibi üstteki pencerelerin arkasında kalır
             self.renderer.clip_outside(cr, pile.occluders, sw, sh)
             self._draw_body(cr, b, True)
+            cr.restore()
+        elf = bodies.elf
+        if elf is not None:
+            pile = elf.pile()
+            cr.save()
+            if pile is not None:
+                self.renderer.clip_outside(cr, pile.occluders, sw, sh)
+            elf.draw(cr)
             cr.restore()
         plow = self.plow
         if plow is not None and plow.shown():
