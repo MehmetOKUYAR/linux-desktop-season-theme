@@ -1,0 +1,8 @@
+#!/usr/bin/python3
+"""Paketle kurulan başlatıcı: /usr/lib/desktop-snow altındaki uygulamayı çalıştırır."""
+import sys
+
+sys.path.insert(0, "/usr/lib/desktop-snow")
+from desktop_snow.app import main  # noqa: E402
+
+sys.exit(main())

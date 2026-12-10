@@ -1,0 +1,132 @@
+"""Tepsi simgesi (AyatanaAppIndicator3) ve Türkçe menü."""
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk  # noqa: E402
+
+from .i18n import _  # noqa: E402
+from .prefs import INTENSITY_LEVELS, PLOW_INTERVALS, REPO_DIR  # noqa: E402
+
+try:
+    gi.require_version("AyatanaAppIndicator3", "0.1")
+    from gi.repository import AyatanaAppIndicator3 as AppIndicator  # noqa: E402
+except (ValueError, ImportError):
+    AppIndicator = None
+
+
+class Tray:
+    """Menüden gelen istekleri app'e iletir; app durumu değiştikçe menüyü eşitler."""
+
+    def __init__(self, app):
+        self.app = app
+        self._syncing = False
+        self.indicator = None
+        if AppIndicator is None:
+            print("desktop-snow: AyatanaAppIndicator3 not found, tray icon disabled")
+            return
+        # GNOME tepsi eklentisi tema yolundaki adı çözemiyor; mutlak dosya yolu veriyoruz
+        self.indicator = AppIndicator.Indicator.new(
+            "desktop-snow", str(REPO_DIR / "data" / "desktop-snow-tray.svg"),
+            AppIndicator.IndicatorCategory.APPLICATION_STATUS)
+        self.indicator.set_title(_("title"))
+        self.indicator.set_status(AppIndicator.IndicatorStatus.ACTIVE)
+        self.indicator.set_menu(self._build_menu())
+
+    def _build_menu(self):
+        menu = Gtk.Menu()
+        prefs = self.app.prefs
+
+        self.snow_item = Gtk.CheckMenuItem(label=_("snowfall"))
+        self.snow_item.set_active(prefs["enabled"])
+        self.snow_item.connect("toggled", self._on_snow)
+        menu.append(self.snow_item)
+
+        level_item = Gtk.MenuItem(label=_("intensity"))
+        sub = Gtk.Menu()
+        group = None
+        self.level_items = []
+        for name, value in INTENSITY_LEVELS:
+            it = Gtk.RadioMenuItem.new_with_label_from_widget(group, _(name))
+            group = it
+            it.set_active(abs(prefs["intensity"] - value) < 0.05)
+            it.connect("toggled", self._on_level, value)
+            sub.append(it)
+            self.level_items.append((it, value))
+        level_item.set_submenu(sub)
+        menu.append(level_item)
+
+        iv_item = Gtk.MenuItem(label=_("plow_interval"))
+        sub = Gtk.Menu()
+        group = None
+        for name, minutes in PLOW_INTERVALS:
+            label = _("off") if name == "off" else _("minutes").format(name)
+            it = Gtk.RadioMenuItem.new_with_label_from_widget(group, label)
+            group = it
+            it.set_active(int(prefs.get("plow_interval", 2)) == minutes)
+            it.connect("toggled", self._on_interval, minutes)
+            sub.append(it)
+        iv_item.set_submenu(sub)
+        menu.append(iv_item)
+
+        self.heavy_item = Gtk.CheckMenuItem(label=_("plow_on_heavy"))
+        self.heavy_item.set_active(bool(prefs.get("plow_on_heavy", True)))
+        self.heavy_item.connect("toggled", self._on_heavy)
+        menu.append(self.heavy_item)
+
+        self.smash_item = Gtk.CheckMenuItem(label=_("plow_smash"))
+        self.smash_item.set_active(bool(prefs.get("plow_smash", True)))
+        self.smash_item.connect("toggled", self._on_smash)
+        menu.append(self.smash_item)
+
+        menu.append(Gtk.SeparatorMenuItem())
+        for label, cb in ((_("send_plow"), lambda *_: self.app.command("plow")),
+                          (_("clear_snow"), lambda *_: self.app.command("clear-snow")),
+                          (_("clear_snowmen"), lambda *_: self.app.command("clear-snowmen"))):
+            it = Gtk.MenuItem(label=label)
+            it.connect("activate", cb)
+            menu.append(it)
+
+        menu.append(Gtk.SeparatorMenuItem())
+        self.auto_item = Gtk.CheckMenuItem(label=_("autostart"))
+        self.auto_item.set_active(prefs["autostart"])
+        self.auto_item.connect("toggled", self._on_autostart)
+        menu.append(self.auto_item)
+
+        quit_item = Gtk.MenuItem(label=_("quit"))
+        quit_item.connect("activate", lambda *_: self.app.command("quit"))
+        menu.append(quit_item)
+        menu.show_all()
+        return menu
+
+    # --- menü olayları ----------------------------------------------------
+    def _on_snow(self, item):
+        if not self._syncing:
+            self.app.set_enabled(item.get_active())
+
+    def _on_level(self, item, value):
+        if item.get_active() and not self._syncing:
+            self.app.set_intensity(value)
+
+    def _on_interval(self, item, minutes):
+        if item.get_active() and not self._syncing:
+            self.app.set_plow_interval(minutes)
+
+    def _on_smash(self, item):
+        if not self._syncing:
+            self.app.set_plow_smash(item.get_active())
+
+    def _on_heavy(self, item):
+        if not self._syncing:
+            self.app.set_plow_on_heavy(item.get_active())
+
+    def _on_autostart(self, item):
+        if not self._syncing:
+            self.app.set_autostart(item.get_active())
+
+    def sync(self):
+        """Komutla değişen durumu menüye yansıtır."""
+        if self.indicator is None:
+            return
+        self._syncing = True
+        self.snow_item.set_active(self.app.prefs["enabled"])
+        self._syncing = False

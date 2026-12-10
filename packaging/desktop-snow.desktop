@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Desktop Snow
+Name[tr]=Masaüstü Karı
+Comment=Interactive snowfall for your desktop
+Comment[tr]=Masaüstünde etkileşimli kar yağışı
+Exec=desktop-snow
+Icon=desktop-snow
+Terminal=false
+Categories=Utility;Amusement;
+StartupNotify=false

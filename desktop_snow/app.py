@@ -1,0 +1,603 @@
+"""Uygulama: komut satırı, ana döngü, duraklatma (tam ekran / kilit), temiz kapanış."""
+import argparse
+import signal
+import sys
+import time
+
+import cairo
+import gi
+import numpy as np
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, Gio, GLib, Gtk  # noqa: E402
+
+from . import __version__  # noqa: E402
+from . import prefs as prefs_mod  # noqa: E402
+from . import single  # noqa: E402
+from . import state  # noqa: E402
+from .plow import heavy_target, new_plow  # noqa: E402
+from .tray import Tray  # noqa: E402
+from .bodies import BALL, REST  # noqa: E402
+from .config import Settings  # noqa: E402
+from . import render  # noqa: E402
+from .overlay import Overlay  # noqa: E402
+from .render import Renderer  # noqa: E402
+from .windows import WindowTracker, is_desktop_point  # noqa: E402
+from .world import World  # noqa: E402
+
+TILE = 32           # kirli bölge ızgarası (px)
+INPUT_CHUNK = 16    # tıklama bölgesinde yığın parça genişliği (kolon)
+INPUT_STEP = 6      # tıklama bölgesi yüksekliği bu adıma yuvarlanır (px)
+SAVE_DELAY = 3.0    # değişiklikten sonra kaydetme gecikmesi (s)
+PASSIVE_MS = 16         # boş masaüstünde basılıyken yoklama aralığı (~60 Hz)
+HEAVY_COOLDOWN = 30.0   # çok kar tetiği için son ziyaretten sonra bekleme (s)
+
+
+class ScreenLockWatch:
+    """org.gnome.ScreenSaver üzerinden kilit durumunu izler."""
+
+    def __init__(self, on_change):
+        self.active = False
+        self._on_change = on_change
+        try:
+            self.proxy = Gio.DBusProxy.new_for_bus_sync(
+                Gio.BusType.SESSION, Gio.DBusProxyFlags.DO_NOT_AUTO_START, None,
+                "org.gnome.ScreenSaver", "/org/gnome/ScreenSaver", "org.gnome.ScreenSaver", None)
+            self.proxy.connect("g-signal", self._on_signal)
+            res = self.proxy.call_sync("GetActive", None, Gio.DBusCallFlags.NONE, 500, None)
+            self.active = bool(res.unpack()[0])
+        except Exception as exc:  # kilit izlenemezse yalnız uyarı
+            print(f"desktop-snow: cannot watch screen lock: {exc}", file=sys.stderr)
+            self.proxy = None
+
+    def _on_signal(self, _proxy, _sender, name, params):
+        if name == "ActiveChanged":
+            self.active = bool(params.unpack()[0])
+            self._on_change()
+
+
+class SnowApp:
+    def __init__(self, settings: Settings, cli_intensity=None):
+        self.s = settings
+        self.prefs = prefs_mod.load()
+        # komut satırında verilmediyse kayıtlı yoğunluk kullanılır
+        self.s.intensity = float(cli_intensity if cli_intensity is not None else self.prefs["intensity"])
+        self.overlay = Overlay(self._on_draw)
+        self.world = World(settings, self.overlay.screen_w, self.overlay.screen_h)
+        self.renderer = Renderer(settings.flake_min_r, settings.flake_max_r)
+        self.tracker = WindowTracker()
+        self.lock = ScreenLockWatch(self._update_pause)
+        self.paused = False
+        self.fullscreen = False
+        self._last = time.monotonic()
+        self._last_slow = time.monotonic()
+        self._prev_tiles = np.zeros(0, dtype=np.int64)
+        self._full_redraw = True
+        self._hidden = np.zeros(0, dtype=bool)
+        seat = Gdk.Display.get_default().get_default_seat()
+        self.pointer_dev = seat.get_pointer() if seat else None
+        self._raise_counter = 0
+        self._input_rects = None
+        self._last_input = 0.0
+        self._save_due = None
+        self.plow = None
+        self._plow_due = None   # bir sonraki araç geçişi (run'da kurulur)
+        self._last_plow = 0.0
+        self._last_plow_end = -1e9      # son ziyaretin bittiği an
+        self._root = Gdk.get_default_root_window()
+        self._btn_prev = False          # önceki karede sol tuş basılı mıydı
+        self._passive = False           # boş masaüstünde başlayan basış izleniyor mu
+        self._passive_held = False      # bu basışla top toplanıyor mu
+        self._wa = (0, 0, self.overlay.screen_w, self.overlay.screen_h)
+        self.tray = None
+        self.instance = None
+        self.overlay.connect("button-press-event", self._on_press)
+        self.overlay.connect("button-release-event", self._on_release)
+
+    # ------------------------------------------------------------------
+    def run(self):
+        self.overlay.show_all()
+        self.overlay.make_click_through()
+        self._poll_windows()
+        self.world.bodies.load_state(state.load())
+        prefs_mod.write_app_entry()
+        prefs_mod.write_autostart(bool(self.prefs["autostart"]))
+        self.world.plow_smash = bool(self.prefs.get("plow_smash", True))
+        self.world.bodies.on_smash = self._smash_to_plow
+        self.tray = Tray(self)
+        self._reset_plow_timer()
+        GLib.timeout_add(max(5, int(1000 / self.s.fps)), self._tick)
+        GLib.timeout_add(int(1000 / self.s.window_poll_hz), self._poll_windows)
+        for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, sig, self._quit)
+        Gtk.main()
+
+    def _quit(self, *_a):
+        state.save(self.world.bodies.to_state())
+        if self.instance is not None:
+            self.instance.close()
+        Gtk.main_quit()
+        return False
+
+    # ------------------------------------------------------------------
+    def _update_pause(self):
+        should = self.fullscreen or self.lock.active or not self.prefs["enabled"]
+        if should == self.paused:
+            return
+        self.paused = should
+        if should:
+            self.overlay.hide()
+        else:
+            self._last = time.monotonic()
+            self._full_redraw = True
+            self.overlay.show_all()
+            self.overlay.make_click_through()
+            self._input_rects = None
+
+    def _workarea(self):
+        # Üst panel ve sol dock dışındaki alan (_NET_WORKAREA)
+        display = Gdk.Display.get_default()
+        mon = display.get_primary_monitor() or display.get_monitor(0)
+        return mon.get_workarea()
+
+    def _poll_windows(self):
+        infos = self.tracker.snapshot()
+        self.fullscreen = (not self.s.ignore_fullscreen) and any(i.shown and i.fullscreen for i in infos)
+        self._update_pause()
+        if not self.paused:
+            wa = self._workarea()
+            self._wa = (wa.x, wa.y, wa.width, wa.height)
+            # zemin sol dock şeridinin üstüne taşmasın
+            self.world.set_floor_area(wa.x, wa.y + wa.height, wa.width)
+            self.world.sync_windows(infos, wa.y)
+            now = time.monotonic()
+            self.world.slow_step(min(1.0, now - self._last_slow))
+            self._last_slow = now
+            self._schedule_plow()
+            self._update_input_region()
+            self._maybe_save()
+            self._raise_counter += 1
+            if self._raise_counter % int(self.s.window_poll_hz) == 0:
+                self.overlay.keep_on_top()
+        return True
+
+    # ------------------------------------------------------------------
+    # Komutlar (tepsi menüsü ve ikinci başlatma)
+    # ------------------------------------------------------------------
+    def command(self, cmd):
+        if cmd == "plow":
+            self.send_plow()
+        elif cmd == "toggle":
+            self.set_enabled(not self.prefs["enabled"])
+        elif cmd == "show":
+            if not self.prefs["enabled"]:
+                self.set_enabled(True)
+        elif cmd == "clear-snow":
+            self.clear_snow()
+        elif cmd == "clear-snowmen":
+            self.clear_snowmen()
+        elif cmd == "quit":
+            self._quit()
+        if self.tray is not None:
+            self.tray.sync()
+
+    def set_enabled(self, on: bool):
+        self.prefs["enabled"] = bool(on)
+        prefs_mod.save(self.prefs)
+        self._update_pause()
+
+    def set_intensity(self, value: float):
+        self.s.intensity = float(value)
+        self.prefs["intensity"] = float(value)
+        prefs_mod.save(self.prefs)
+
+    def set_autostart(self, on: bool):
+        self.prefs["autostart"] = bool(on)
+        prefs_mod.save(self.prefs)
+        prefs_mod.write_autostart(bool(on))
+
+    def clear_snow(self):
+        """Yığınları ve düşen karı sıfırlar; kardan adamlar kalır."""
+        for pile in self.world.shown_piles() + list(self.world.window_piles.values()):
+            pile.clear()
+        self.world.clear_all()
+        self._full_redraw = True
+
+    def clear_snowmen(self):
+        bodies = self.world.bodies
+        bodies.held = None
+        bodies.items = []
+        bodies.changed = True
+        self._full_redraw = True
+        self._input_rects = None
+
+    def set_plow_interval(self, minutes: int):
+        self.prefs["plow_interval"] = int(minutes)
+        prefs_mod.save(self.prefs)
+        self._reset_plow_timer()
+
+    def _smash_to_plow(self, mass):
+        """Parçalanan gövdenin karının bir kısmı aracın önündeki yüke eklenir."""
+        if self.plow is not None:
+            self.plow.add_load(mass)
+        self._touch()
+
+    def set_plow_smash(self, on: bool):
+        self.prefs["plow_smash"] = bool(on)
+        self.world.plow_smash = bool(on)
+        prefs_mod.save(self.prefs)
+
+    def set_plow_on_heavy(self, on: bool):
+        self.prefs["plow_on_heavy"] = bool(on)
+        prefs_mod.save(self.prefs)
+
+    def _reset_plow_timer(self):
+        minutes = int(self.prefs.get("plow_interval", 2))
+        self._plow_due = time.monotonic() + minutes * 60 if minutes > 0 else None
+
+    def send_plow(self, key=None):
+        if self.plow is not None or self.paused:
+            return
+        self.plow = new_plow(self.world, self.world.rng, key)
+        self._last_plow = time.monotonic()
+        self._plow_due = None       # ziyaret sürerken sayaç durur
+
+    def _schedule_plow(self):
+        """Sabit aralıkla (varsayılan 2 dk) ya da çok kar birikince araç gelir."""
+        if self.plow is not None:
+            return
+        now = time.monotonic()
+        if self._plow_due is not None and now >= self._plow_due:
+            self.send_plow()
+            return
+        # çok kar: son ziyaretten en az 30 sn sonra hemen o yığına gelir
+        if self.prefs.get("plow_on_heavy", True) and now - self._last_plow_end >= HEAVY_COOLDOWN:
+            key = heavy_target(self.world)
+            if key is not None:
+                self.send_plow(key)
+
+    # ------------------------------------------------------------------
+    # Fare: kartopu ve kardan adam
+    # ------------------------------------------------------------------
+    def _on_press(self, _w, ev):
+        if ev.button != 1:
+            return False
+        bodies = self.world.bodies
+        if ev.type == Gdk.EventType._2BUTTON_PRESS:
+            bodies.double_click(ev.x_root, ev.y_root)
+            self._touch()
+            return True
+        if ev.type == Gdk.EventType.BUTTON_PRESS:
+            plow = self.plow
+            if plow is not None and plow.shown() and plow.contains(ev.x_root, ev.y_root):
+                plow.press(ev.x_root, ev.y_root, time.monotonic())   # aracı tut
+                return True
+            bodies.press(ev.x_root, ev.y_root, time.monotonic())
+            self._touch()
+        return True
+
+    def _on_release(self, _w, ev):
+        if ev.button != 1:
+            return False
+        plow = self.plow
+        if plow is not None and plow.grab is not None:
+            plow.release(ev.x_root, ev.y_root, time.monotonic())
+            return True
+        self.world.bodies.release(ev.x_root, ev.y_root, time.monotonic())
+        self._touch()
+        return True
+
+    def _touch(self):
+        if self._save_due is None:
+            self._save_due = time.monotonic() + SAVE_DELAY
+
+    def _maybe_save(self):
+        bodies = self.world.bodies
+        if bodies.changed:
+            bodies.changed = False
+            self._touch()
+        if self._save_due is not None and time.monotonic() >= self._save_due and bodies.held is None:
+            self._save_due = None
+            state.save(bodies.to_state())
+
+    def _update_input_region(self, force=False):
+        """Tıklama yakalanan bölge = görünür yığınlar + gövdeler (değişince, ≤4 Hz)."""
+        now = time.monotonic()
+        world = self.world
+        if world.bodies.held is not None or (self.plow is not None and self.plow.grab is not None):
+            return      # sürüklerken örtük fare yakalaması yeterli
+        if not force and now - self._last_input < 0.25:
+            return
+        self._last_input = now
+        sw, sh = self.overlay.screen_w, self.overlay.screen_h
+        region = cairo.Region()
+        for pile in world.shown_piles():
+            h = np.where(pile.visible, pile.h, 0.0)
+            n = len(h)
+            pad = (-n) % INPUT_CHUNK
+            peaks = np.pad(h, (0, pad)).reshape(-1, INPUT_CHUNK).max(axis=1)
+            part = cairo.Region()
+            for k in np.flatnonzero(peaks > 2.0).tolist():
+                top = int(np.ceil((peaks[k] + 4) / INPUT_STEP) * INPUT_STEP)
+                x0 = int(pile.x + k * INPUT_CHUNK * pile.col_w)
+                x1 = int(min(pile.x + pile.width, x0 + INPUT_CHUNK * pile.col_w))
+                part.union(cairo.RectangleInt(x0, int(pile.y) - top, x1 - x0, top))
+            for ox, oy, ow, oh in pile.occluders:
+                part.subtract(cairo.RectangleInt(int(ox), int(oy), int(ow), int(oh)))
+            region.union(part)
+        plow = self.plow
+        if plow is not None and plow.shown():
+            part = cairo.Region(cairo.RectangleInt(*plow.bbox(pad=0)))
+            pile = plow.surface_pile()
+            if pile is not None:
+                for ox, oy, ow, oh in pile.occluders:
+                    part.subtract(cairo.RectangleInt(int(ox), int(oy), int(ow), int(oh)))
+            region.union(part)
+        for b in world.bodies.items:
+            if not world.bodies.is_shown(b):
+                continue
+            part = cairo.Region(cairo.RectangleInt(*b.bbox(pad=4)))
+            pile = world.bodies.surface_pile(b)
+            if pile is not None:
+                for ox, oy, ow, oh in pile.occluders:
+                    part.subtract(cairo.RectangleInt(int(ox), int(oy), int(ow), int(oh)))
+            region.union(part)
+        region.intersect(cairo.RectangleInt(0, 0, sw, sh))
+        rects = [tuple((r.x, r.y, r.width, r.height)) for r in
+                 (region.get_rectangle(i) for i in range(region.num_rectangles()))]
+        if rects != self._input_rects:
+            self._input_rects = rects
+            self.overlay.set_input_region(region)
+
+    # ------------------------------------------------------------------
+    # Pasif izleme: boş masaüstünde basılı tutup kara girince kartopu
+    # ------------------------------------------------------------------
+    def _pointer_state(self):
+        """(x, y, sol_tuş_basılı) — fareyi yakalamadan okunur."""
+        if self.pointer_dev is None or self._root is None:
+            return None
+        try:
+            _w, x, y, mask = self._root.get_device_position(self.pointer_dev)
+            return (x, y, bool(mask & Gdk.ModifierType.BUTTON1_MASK))
+        except Exception:
+            return None
+
+    def _in_input(self, x, y):
+        return any(rx <= x < rx + rw and ry <= y < ry + rh
+                   for rx, ry, rw, rh in (self._input_rects or []))
+
+    def _watch_button(self, st):
+        """Yeni basışın boş masaüstünde başlayıp başlamadığına bakar."""
+        if st is None:
+            return
+        x, y, down = st
+        if down and not self._btn_prev and not self._passive:
+            busy = self.world.bodies.held is not None or (self.plow is not None and self.plow.grab is not None)
+            # uygulama penceresinde başlayan basışa (metin seçme vb.) hiç dokunulmaz
+            if not busy and not self._in_input(x, y) and \
+                    is_desktop_point(x, y, self.world.window_rects_shown, self._wa):
+                self._passive = True
+                self._passive_held = False
+                GLib.timeout_add(PASSIVE_MS, self._passive_poll)
+        self._btn_prev = down
+
+    def _passive_poll(self):
+        st = self._pointer_state()
+        bodies = self.world.bodies
+        now = time.monotonic()
+        if st is None or not st[2] or self.paused:
+            # tuş bırakıldı: normal bırakma mantığı (hız -> fırlatma / düşme)
+            if self._passive_held and bodies.held is not None:
+                x, y = (st[0], st[1]) if st else (bodies.held.x, bodies.held.y)
+                bodies.release(x, y, now)
+                self._touch()
+            self._passive = False
+            self._passive_held = False
+            return False
+        x, y, _ = st
+        if not self._passive_held and bodies.held is None and self.world.pile_at(x, y) is not None:
+            if bodies.press(x, y, now):
+                self._passive_held = True
+        return True
+
+    def _tick(self):
+        now = time.monotonic()
+        dt = min(0.1, now - self._last)
+        self._last = now
+        if self.paused:
+            return True
+        st = self._pointer_state()
+        pointer = (st[0], st[1]) if st else None
+        self._watch_button(st)
+        self.world.step(dt, pointer)
+        plow = self.plow
+        if plow is not None:
+            plow.update(dt, pointer if plow.grab is not None else None)
+            box = plow.bbox()
+            self.world.dirty_rects.append(box)
+            if plow.last_box is not None and plow.last_box != box:
+                self.world.dirty_rects.append(plow.last_box)
+            plow.last_box = box
+            if plow.done:
+                self.plow = None
+                self._last_plow_end = time.monotonic()
+                self._reset_plow_timer()    # aralık ziyaret bitince başlar
+        self._hidden = self.world.hidden_flakes()
+        self._queue_dirty()
+        return True
+
+    # ------------------------------------------------------------------
+    def _queue_dirty(self):
+        """Yalnız değişen 32 px'lik karoları ve yığın alanlarını yeniden çizdirir."""
+        w = self.overlay
+        if self.world.layout_changed:
+            self.world.layout_changed = False
+            self._full_redraw = True
+        if self._full_redraw:
+            self._full_redraw = False
+            w.queue_draw()
+            return
+        f = self.world.field
+        cols = (w.screen_w + TILE - 1) // TILE
+        rows = (w.screen_h + TILE - 1) // TILE
+        if len(f):
+            pad = 6
+            # her parçanın önceki ve şimdiki konumunu kapsayan kutu en çok 2x2 karo tutar
+            tx0 = np.clip(((np.minimum(f.x, f.prev_x) - pad) // TILE).astype(np.int64), 0, cols - 1)
+            tx1 = np.clip(((np.maximum(f.x, f.prev_x) + pad) // TILE).astype(np.int64), 0, cols - 1)
+            ty0 = np.clip(((np.minimum(f.y, f.prev_y) - pad) // TILE).astype(np.int64), 0, rows - 1)
+            ty1 = np.clip(((np.maximum(f.y, f.prev_y) + pad) // TILE).astype(np.int64), 0, rows - 1)
+            # pencere arkasında kalanlar ekranda değişiklik yapmaz
+            onscreen = (np.maximum(f.y, f.prev_y) + pad > 0) & ~self._hidden
+            ids = [ty * cols + tx for ty in (ty0, ty1) for tx in (tx0, tx1)]
+            tiles = np.unique(np.concatenate([i[onscreen] for i in ids]))
+        else:
+            tiles = np.zeros(0, dtype=np.int64)
+        all_tiles = np.union1d(tiles, self._prev_tiles)
+        self._prev_tiles = tiles
+
+        region = cairo.Region()
+        # aynı satırdaki ardışık karoları birleştir
+        if len(all_tiles):
+            r = all_tiles // cols
+            c = all_tiles % cols
+            breaks = np.flatnonzero((np.diff(r) != 0) | (np.diff(c) != 1)) + 1
+            for seg_r, seg_c in zip(np.split(r, breaks), np.split(c, breaks)):
+                region.union(cairo.RectangleInt(int(seg_c[0]) * TILE, int(seg_r[0]) * TILE,
+                                                int(len(seg_c)) * TILE, TILE))
+        world = self.world
+        for rect in world.dirty_rects:
+            region.union(cairo.RectangleInt(*rect))
+        world.dirty_rects = []
+        for pile in world.order + [world.floor]:
+            if pile.dirty:
+                region.union(cairo.RectangleInt(*pile.bounds()))
+                pile.dirty = False
+        if not region.is_empty():
+            w.queue_draw_region(region)
+
+    def _on_draw(self, cr: cairo.Context):
+        self.renderer.ensure_sprites(cr.get_target())
+        cr.set_operator(cairo.OPERATOR_SOURCE)
+        cr.set_source_rgba(0, 0, 0, 0)
+        cr.paint()
+        if self.paused:
+            return False
+        cr.set_operator(cairo.OPERATOR_OVER)
+        x0, y0, x1, y1 = cr.clip_extents()
+        world = self.world
+        sw, sh = self.overlay.screen_w, self.overlay.screen_h
+        for pile in world.order + [world.floor]:
+            bx, by, bw, bh = pile.bounds()
+            if bx < x1 and bx + bw > x0 and by < y1 and by + bh > y0:
+                cr.save()
+                # yığın yalnız kendisinden üstteki pencerelerin arkasında kalır
+                self.renderer.clip_outside(cr, pile.occluders, sw, sh)
+                self.renderer.draw_pile(cr, pile)
+                cr.restore()
+        bodies = world.bodies
+        moving = []
+        for b in bodies.items:
+            if b.state != REST:
+                moving.append(b)
+                continue
+            pile = bodies.surface_pile(b)
+            if pile is None or not pile.shown:
+                continue
+            bx, by, bw, bh = b.bbox()
+            if not (bx < x1 and bx + bw > x0 and by < y1 and by + bh > y0):
+                continue
+            cr.save()
+            # duran gövde, bağlı olduğu yüzey gibi üstteki pencerelerin arkasında kalır
+            self.renderer.clip_outside(cr, pile.occluders, sw, sh)
+            self._draw_body(cr, b, True)
+            cr.restore()
+        plow = self.plow
+        if plow is not None and plow.shown():
+            pile = plow.surface_pile()
+            cr.save()
+            if pile is not None:
+                self.renderer.clip_outside(cr, pile.occluders, sw, sh)
+            render.draw_plow(cr, plow)
+            cr.restore()
+        # düşen taneler ve parçacıklar bütün pencerelerin arkasından geçer
+        cr.save()
+        self.renderer.clip_outside(cr, world.window_rects_shown, sw, sh)
+        self.renderer.draw_flakes(cr, world.field, ~world.hidden_flakes(0.0))
+        cr.restore()
+        # tutulan ya da uçan gövdeler ve saçılan süsler en önde
+        for b in moving:
+            self._draw_body(cr, b, False)
+        for p in bodies.debris:
+            render.draw_debris(cr, p)
+        return False
+
+    @staticmethod
+    def _draw_body(cr, b, resting):
+        dx = b.shake_dx()
+        if dx:
+            cr.save()
+            cr.translate(dx, 0)
+        if b.kind == BALL:
+            render.draw_ball(cr, b, resting)
+        else:
+            render.draw_snowman(cr, b, resting)
+        if dx:
+            cr.restore()
+
+
+def parse_args(argv=None):
+    p = argparse.ArgumentParser(prog="desktop-snow",
+                                description="Interactive snowfall overlay for GNOME on X11")
+    p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    p.add_argument("--intensity", type=float, default=None,
+                   help="snow intensity 0.2-2 (default: saved setting, initially 1)")
+    p.add_argument("--fps", type=int, default=30, help="frames per second (default 30)")
+    p.add_argument("--max-window-pile", type=float, default=30.0,
+                   help="max snow height on window edges in px (default 30)")
+    p.add_argument("--max-ground-pile", type=float, default=70.0,
+                   help="max snow height at the screen bottom in px (default 70)")
+    p.add_argument("--plow", action="store_true", help="send the snowplow now")
+    p.add_argument("--toggle", action="store_true", help="pause/resume snowfall")
+    p.add_argument("--quit", action="store_true", help="quit the running instance")
+    p.add_argument("--ignore-fullscreen", action="store_true",
+                   help="keep snowing over fullscreen windows (testing)")
+    a = p.parse_args(argv)
+    if a.intensity is not None:
+        a.intensity = float(min(2.0, max(0.2, a.intensity)))
+    a.fps = int(min(60, max(10, a.fps)))
+    a.max_window_pile = float(min(120.0, max(2.0, a.max_window_pile)))
+    a.max_ground_pile = float(min(300.0, max(2.0, a.max_ground_pile)))
+    return a
+
+
+def main(argv=None):
+    args = parse_args(argv)
+    commands = [c for c, on in (("plow", args.plow), ("toggle", args.toggle), ("quit", args.quit)) if on]
+    instance = single.Instance()
+    if not instance.acquire():
+        # zaten çalışıyor: komutu ilettikten sonra çık
+        if not single.send(commands):
+            print("desktop-snow: already running (could not send command)", file=sys.stderr)
+        return 0
+    if args.quit:
+        return 0
+    display = Gdk.Display.get_default()
+    if display is None or "X11" not in type(display).__name__:
+        print("desktop-snow: an X11 session is required (Wayland is not supported)", file=sys.stderr)
+        return 1
+    app = SnowApp(Settings(intensity=1.0, fps=args.fps,
+                           ignore_fullscreen=args.ignore_fullscreen,
+                           window_max_height=args.max_window_pile,
+                           floor_max_height=args.max_ground_pile),
+                  cli_intensity=args.intensity)
+    app.instance = instance
+    instance.listen(app.command)
+    for cmd in commands:
+        if cmd == "plow":
+            GLib.timeout_add(1500, lambda: (app.command("plow"), False)[1])
+        elif cmd == "toggle":
+            app.command("toggle")
+    app.run()
+    return 0
