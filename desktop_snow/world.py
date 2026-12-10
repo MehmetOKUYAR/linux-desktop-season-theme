@@ -12,6 +12,7 @@ from .bodies import FLOOR, Bodies
 from .flakes import KIND_CHUNK, FlakeField
 from .piles import Pile
 from .seasons import AUTUMN, PARAMS, SPRING, WINTER
+from .wind import Wind
 
 LEAF_VARIANTS = 8       # renk × şekil (render ile aynı)
 PETAL_VARIANTS = 6
@@ -24,6 +25,7 @@ class World:
         self.height = height
         self.rng = np.random.default_rng(seed)
         self.field = FlakeField(self.rng)
+        self.wind = Wind(self.rng)      # güç/yön app tarafından ayarlardan verilir
         self.season = WINTER
         self.params = PARAMS[WINTER]
         self.t = 0.0                    # dal salınımı için geçen süre
@@ -177,10 +179,12 @@ class World:
         """İlkbahar dalının ekrandaki kapsayan kutusu (x, y, w, h)."""
         l, t, r, b = branch.BOX
         ax, ay = self.branch_anchor
-        return (int(ax + l - pad), int(ay + t - pad), int(r - l + 2 * pad), int(b - t + 2 * pad))
+        # rüzgârla dönen dal ucu dikeyde daha çok oynar
+        py = pad + int(-l * branch.MAX_ANGLE) if pad else 0
+        return (int(ax + l - pad), int(ay + t - py), int(r - l + 2 * pad), int(b - t + 2 * py))
 
     def branch_angle(self):
-        return branch.sway_angle(self.t, self.branch_gust)
+        return branch.sway_angle(self.t, self.branch_gust, self.wind.norm())
 
     def _spawn_petals_from_branch(self, n):
         if n <= 0:
@@ -239,6 +243,8 @@ class World:
         f = self.field
 
         self.t += dt
+        self.wind.update(dt)
+        f.wind = self.wind.v
         p = self.params
         # Yeni taneler (kışta yaprak/petal yerine kar)
         flakes_now = len(f) - f.count_kind(KIND_CHUNK)
@@ -251,16 +257,20 @@ class World:
         self._spawn_acc -= n_new
         n_new = min(n_new, max(0, int(s.max_flakes * p.max_mult * min(boost, 2.0)) - flakes_now))
         if self.season == WINTER:
-            f.spawn_flakes(n_new, self.width, s)
+            f.spawn_flakes(n_new, self.width, s, self.height)
         elif self.season == AUTUMN:
-            f.spawn_leaves(n_new, self.width, LEAF_VARIANTS)
+            f.spawn_leaves(n_new, self.width, LEAF_VARIANTS, self.height)
         elif n_new > 0:
             # ilkbahar: bir kısmı daldan, kalanı yukarıdan rüzgârla gelir
             from_branch = int(self.rng.binomial(n_new, 0.4))
             self._spawn_petals_from_branch(from_branch)
             m = n_new - from_branch
-            f.spawn_petals(self.rng.uniform(0, self.width + 120, m),
-                           self.rng.uniform(-30, -6, m), PETAL_VARIANTS)
+            if m > 0:
+                # petaller hafif sola akar; rüzgâr gelen yandan da girer
+                f.wind -= 12.0
+                xs, ys = f._entry(m, self.width, self.height, 25.0)
+                f.wind += 12.0
+                f.spawn_petals(xs, ys, PETAL_VARIANTS)
 
         f.update(dt)
         self._land()

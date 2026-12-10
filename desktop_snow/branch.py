@@ -47,9 +47,15 @@ def _make_blossoms():
 BLOSSOMS = _make_blossoms()
 
 
-def sway_angle(t: float, gust: float = 0.0) -> float:
-    """Hafif rüzgârla salınım açısı (radyan); esintide biraz artar."""
-    return 0.012 * math.sin(t * 0.9) + 0.006 * math.sin(t * 2.3 + 1.0) + gust * 0.02 * math.sin(t * 7.0)
+def sway_angle(t: float, gust: float = 0.0, wind: float = 0.0) -> float:
+    """Rüzgârla salınım açısı (radyan); wind -1..1 (+ sağa). Dal sağ üst köşeden sola
+    uzandığı için sağa esen rüzgâr ucunu yukarı, sola esen aşağı iter; güçlüde salınım artar."""
+    w = abs(wind)
+    return (-0.04 * wind + (0.012 + 0.025 * w) * math.sin(t * 0.9) + (0.006 + 0.012 * w) * math.sin(t * 2.3 + 1.0)
+            + gust * 0.02 * math.sin(t * 7.0))
+
+
+MAX_ANGLE = 0.12      # en büyük salınım açısı (kirli bölge payı için)
 
 
 def to_screen(anchor, angle, x, y):

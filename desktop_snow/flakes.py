@@ -12,8 +12,9 @@ class FlakeField:
     """Tüm hareketli kar parçalarını sütun dizilerinde tutar."""
 
     # rot/spin/var/drift yalnız yaprak ve petallerde kullanılır (karda sıfır)
+    # wk: rüzgârdan etkilenme katsayısı (iri kar biraz daha, petal en çok sürüklenir)
     FIELDS = ("x", "y", "vx", "vy", "r", "a", "term", "amp", "freq", "phase", "mass", "kind",
-              "rot", "spin", "var", "drift")
+              "rot", "spin", "var", "drift", "wk")
 
     def __init__(self, rng: np.random.Generator):
         self.rng = rng
@@ -21,12 +22,10 @@ class FlakeField:
             setattr(self, name, np.zeros(0, dtype=np.float32))
         self.prev_y = np.zeros(0, dtype=np.float32)
         self.prev_x = np.zeros(0, dtype=np.float32)
-        self.wind = 0.0
+        self.wind = 0.0                     # yatay rüzgâr (px/s); World her karede Wind'den yazar
         self.chunk_term = CHUNK_TERMINAL    # mevsime göre: yapraklar daha yavaş düşer
         self.chunk_drag = 1.2
         self.n_var = 1                      # dökülen parçalara verilecek görünüm çeşidi sayısı
-        self._wind_target = 0.0
-        self._wind_timer = 0.0
 
     def __len__(self):
         return self.x.shape[0]
@@ -40,6 +39,7 @@ class FlakeField:
             return
         for name in ("rot", "spin", "var", "drift"):
             cols.setdefault(name, 0.0)
+        cols.setdefault("wk", 1.0)
         for name in self.FIELDS:
             arr = np.asarray(cols[name], dtype=np.float32)
             if arr.ndim == 0:
@@ -48,18 +48,35 @@ class FlakeField:
         self.prev_x = np.concatenate([self.prev_x, np.asarray(cols["x"], np.float32)])
         self.prev_y = np.concatenate([self.prev_y, np.asarray(cols["y"], np.float32)])
 
-    def spawn_flakes(self, n: int, width: int, settings):
+    def _entry(self, n, width, height, mean_vy, y0=-30, y1=-6):
+        """Doğum noktaları: çoğu üst kenardan; rüzgâr eserken bir kısmı rüzgârın geldiği
+        yan kenardan girer (yoksa o taraf boş kalır)."""
+        rng = self.rng
+        x = rng.uniform(-40, width + 40, n)
+        y = rng.uniform(y0, y1, n)
+        w = abs(self.wind)
+        if w > 1.0 and height > 0:
+            frac = w * height / (w * height + mean_vy * width)
+            side = rng.random(n) < frac
+            k = int(side.sum())
+            if k:
+                x[side] = -30.0 if self.wind > 0 else width + 30.0
+                y[side] = rng.uniform(0, height * 0.85, k)
+        return x, y
+
+    def spawn_flakes(self, n: int, width: int, settings, height: int = 0):
         """Ekranın üstünden n yeni tane doğurur. Küçük taneler daha sık."""
         if n <= 0:
             return
         rng = self.rng
+        x, y = self._entry(n, width, height, 40.0)
         # Küçük boyutlara ağırlık veren dağılım
         u = rng.random(n) ** 1.8
         r = settings.flake_min_r + u * (settings.flake_max_r - settings.flake_min_r)
         self._append(
-            x=rng.uniform(-40, width + 40, n),
-            y=rng.uniform(-30, -6, n),
-            vx=np.zeros(n),
+            x=x,
+            y=y,
+            vx=np.full(n, self.wind, np.float32),
             vy=rng.uniform(15, 40, n),
             r=r,
             a=rng.uniform(0.55, 0.95, n),
@@ -69,26 +86,30 @@ class FlakeField:
             phase=rng.uniform(0, 2 * np.pi, n),
             mass=(r * r) * settings.deposit_scale * 2.2,
             kind=KIND_FLAKE,
+            wk=0.6 + r * 0.25,
         )
 
-    def spawn_leaves(self, n: int, width: int, n_var: int):
+    def spawn_leaves(self, n: int, width: int, n_var: int, height: int = 0):
         """Sonbahar yaprakları: iri, seyrek, dönerek ve sarkaç gibi salınarak düşer."""
         if n <= 0:
             return
         rng = self.rng
         r = rng.uniform(4.5, 8.0, n)
+        x, y = self._entry(n, width, height, 45.0, -30, -10)
         self._append(
-            x=rng.uniform(-40, width + 40, n), y=rng.uniform(-30, -10, n),
-            vx=np.zeros(n), vy=rng.uniform(10, 25, n), r=r,
+            x=x, y=y,
+            vx=np.full(n, self.wind, np.float32), vy=rng.uniform(10, 25, n), r=r,
             a=rng.uniform(0.85, 1.0, n), term=rng.uniform(32, 58, n),
             amp=rng.uniform(30, 70, n), freq=rng.uniform(0.18, 0.4, n),
             phase=rng.uniform(0, 2 * np.pi, n), mass=rng.uniform(10, 16, n),
             kind=KIND_FLAKE, rot=rng.uniform(0, 2 * np.pi, n),
             spin=rng.normal(0, 1.6, n), var=rng.integers(0, n_var, n),
+            wk=rng.uniform(1.1, 1.4, n),
         )
 
-    def spawn_petals(self, xs, ys, n_var: int, drift=-35.0):
-        """İlkbahar petalleri: hafif, rüzgârla yatay sürüklenerek döner."""
+    def spawn_petals(self, xs, ys, n_var: int, drift=-12.0):
+        """İlkbahar petalleri: hafif, rüzgârla yatay sürüklenerek döner (çoğu sürüklenme
+        rüzgârdan gelir; hafif rüzgârda eski sola akışa yakın kalır)."""
         n = len(xs)
         if n == 0:
             return
@@ -104,6 +125,7 @@ class FlakeField:
             # çoğu tek petal (çift sıra), az bir kısmı minik beş yapraklı çiçek (tek sıra)
             var=rng.integers(0, n_var // 2, n) * 2 + (rng.random(n) < 0.15),
             drift=drift + rng.normal(0, 12, n),
+            wk=rng.uniform(2.0, 2.6, n),
         )
 
     def spawn_chunks(self, xs, ys, vxs, vys, mass_each, max_total: int):
@@ -128,9 +150,7 @@ class FlakeField:
 
     def update(self, dt: float):
         if len(self) == 0:
-            self._update_wind(dt)
             return
-        self._update_wind(dt)
         self.prev_x = self.x.copy()
         self.prev_y = self.y.copy()
         flake = self.kind == KIND_FLAKE
@@ -139,7 +159,7 @@ class FlakeField:
         # Taneler: sarkaç benzeri salınım + yavaş rüzgâr, dikey hız terminale yaklaşır
         self.phase += self.freq * (2 * np.pi) * dt
         sway = self.amp * np.cos(self.phase) * self.freq * 2.0
-        target_vx = self.wind * (0.6 + self.r * 0.25) + sway + self.drift
+        target_vx = self.wind * self.wk + sway + self.drift
         self.vx = np.where(flake, self.vx + (target_vx - self.vx) * min(1.0, 3.0 * dt), self.vx)
         self.vy = np.where(flake, self.vy + (self.term - self.vy) * min(1.0, 2.0 * dt), self.vy)
 
@@ -164,13 +184,6 @@ class FlakeField:
         self.vx[near] += np.float32(vx) * k
         self.vy[near] += np.float32(vy) * k * 0.6 - 40 * k
         self.spin[near] += self.rng.normal(0, 4, int(near.sum())).astype(np.float32)
-
-    def _update_wind(self, dt):
-        self._wind_timer -= dt
-        if self._wind_timer <= 0:
-            self._wind_target = float(self.rng.normal(4.0, 10.0))
-            self._wind_timer = float(self.rng.uniform(6, 14))
-        self.wind += (self._wind_target - self.wind) * min(1.0, 0.25 * dt)
 
     def keep(self, mask):
         """Yalnız mask=True olanları tutar."""

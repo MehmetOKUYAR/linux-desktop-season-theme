@@ -16,7 +16,8 @@ AUTOSTART_PATH = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")
 APP_ENTRY_PATH = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share")) / "applications" / "desktop-snow.desktop"
 
 DEFAULTS = {"enabled": True, "paused": False, "season": "winter", "santa_interval": 3, "intensity": 1.0, "autostart": True, "plow_interval": 2,
-            "plow_on_heavy": True, "plow_smash": True}
+            "plow_on_heavy": True, "plow_smash": True,
+            "wind": "light", "wind_dir": "auto", "lights": True, "lights_style": "multi"}
 INTENSITY_LEVELS = (("low", 0.5), ("medium", 1.0), ("high", 1.8))
 PLOW_INTERVALS = ((1, 1), (2, 2), (5, 5), ("off", 0))   # dakika
 

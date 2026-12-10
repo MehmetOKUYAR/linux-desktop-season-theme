@@ -8,6 +8,9 @@ from .i18n import _  # noqa: E402
 from .seasons import CHOICES as SEASONS, resolve  # noqa: E402
 
 SANTA_INTERVALS = (1, 3, 5, 10, 0)     # dakika; 0 = kapalı
+WIND_LABELS = (("off", "off"), ("light", "wind_light"), ("strong", "wind_strong"))
+WIND_DIRS = (("left", "left"), ("right", "right"), ("auto", "auto"))
+LIGHT_STYLES = (("multi", "multi"), ("warm", "warm"))
 from .prefs import INTENSITY_LEVELS, PLOW_INTERVALS, REPO_DIR  # noqa: E402
 
 try:
@@ -83,6 +86,28 @@ class Tray:
         santa_item.set_submenu(sub)
         menu.append(santa_item)
 
+        # Işıklar (yalnız kışın yanar): aç-kapat ve stil
+        lights_item = Gtk.MenuItem(label=_("lights"))
+        sub = Gtk.Menu()
+        self.lights_on_item = Gtk.CheckMenuItem(label=_("lights_on"))
+        self.lights_on_item.set_active(bool(prefs.get("lights", True)))
+        self.lights_on_item.connect("toggled", self._on_lights)
+        sub.append(self.lights_on_item)
+        sub.append(Gtk.SeparatorMenuItem())
+        self.style_items = self._radio_group(sub, LIGHT_STYLES, prefs.get("lights_style", "multi"),
+                                             self._on_lights_style)
+        lights_item.set_submenu(sub)
+        menu.append(lights_item)
+
+        # Rüzgâr: güç ve yön
+        wind_item = Gtk.MenuItem(label=_("wind"))
+        sub = Gtk.Menu()
+        self.wind_items = self._radio_group(sub, WIND_LABELS, prefs.get("wind", "light"), self._on_wind)
+        sub.append(Gtk.SeparatorMenuItem())
+        self.wind_dir_items = self._radio_group(sub, WIND_DIRS, prefs.get("wind_dir", "auto"), self._on_wind_dir)
+        wind_item.set_submenu(sub)
+        menu.append(wind_item)
+
         self.snow_item = Gtk.CheckMenuItem(label=self._fall_label())
         self.snow_item.set_active(prefs["enabled"])
         self.snow_item.connect("toggled", self._on_snow)
@@ -145,7 +170,35 @@ class Tray:
         menu.show_all()
         return menu
 
+    @staticmethod
+    def _radio_group(sub, options, current, cb):
+        group, items = None, []
+        for value, key in options:
+            it = Gtk.RadioMenuItem.new_with_label_from_widget(group, _(key))
+            group = it
+            it.set_active(current == value)
+            it.connect("toggled", cb, value)
+            sub.append(it)
+            items.append((it, value))
+        return items
+
     # --- menü olayları ----------------------------------------------------
+    def _on_lights(self, item):
+        if not self._syncing:
+            self.app.set_lights(item.get_active())
+
+    def _on_lights_style(self, item, value):
+        if item.get_active() and not self._syncing:
+            self.app.set_lights_style(value)
+
+    def _on_wind(self, item, value):
+        if item.get_active() and not self._syncing:
+            self.app.set_wind(value)
+
+    def _on_wind_dir(self, item, value):
+        if item.get_active() and not self._syncing:
+            self.app.set_wind_dir(value)
+
     def _on_snow(self, item):
         if not self._syncing:
             self.app.set_enabled(item.get_active())
@@ -192,6 +245,12 @@ class Tray:
         self.snow_item.set_label(self._fall_label())
         for it, name in self.season_items:
             it.set_active(self.app.prefs.get("season", "winter") == name)
+        prefs = self.app.prefs
+        self.lights_on_item.set_active(bool(prefs.get("lights", True)))
+        for items, key in ((self.style_items, "lights_style"), (self.wind_items, "wind"),
+                           (self.wind_dir_items, "wind_dir")):
+            for it, value in items:
+                it.set_active(prefs.get(key) == value)
         paused = bool(self.app.prefs.get("paused"))
         self.pause_item.set_label(_("resume") if paused else _("pause"))
         self.indicator.set_icon_full(self._icon_path(), _("resume") if paused else _("title"))

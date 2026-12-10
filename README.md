@@ -48,6 +48,9 @@ winter or holiday desktop decoration, for example an Ubuntu Christmas desktop.
 - **Santa's sleigh drops presents** in winter: click a present for confetti, a snow shower,
   a hat or scarf for your snowman, or a "Happy New Year!" greeting. Unopened extra presents
   are carried away by a little elf.
+- **Christmas lights** in winter: softly glowing bulbs hang along the top of the screen and
+  lie on the snow on your biggest windows (multicolor or warm white).
+- **Wind:** off, light or strong, blowing left, right or changing on its own with gusts.
 - Tray menu (English or Turkish), start at login, single instance, low CPU use.
 
 ## Install on Ubuntu / Debian (.deb)
@@ -96,6 +99,8 @@ in `dist/`).
 | `desktop-snow --toggle` | pause or resume |
 | `desktop-snow --santa-now` | send Santa's sleigh now (winter only) |
 | `desktop-snow --season autumn` | switch season: `winter`, `autumn`, `spring` or `auto` |
+| `desktop-snow --wind strong` | wind strength: `off`, `light` (default) or `strong` |
+| `desktop-snow --wind-dir left` | wind direction: `left`, `right` or `auto` (default) |
 | `desktop-snow --quit` | quit |
 | `desktop-snow --version` | print the version |
 
@@ -137,10 +142,24 @@ Change how often Santa comes, or send him now, from the *Santa* tray submenu.
 
 ![Santa's sleigh with reindeer dropping presents on the Ubuntu desktop](docs/santa.gif)
 
+## Christmas lights and wind
+
+In winter a string of small Christmas lights hangs in curved swags along the top of the
+screen, just below the panel and behind your windows, and a short string lies on the snow on
+top of the four biggest visible windows. The bulbs fade slowly in waves and patterns instead of
+blinking. Turn them off or switch between *Multicolor* and *Warm white* in the *Lights* tray
+submenu. Santa's sleigh flies below the string.
+
+The *Wind* tray submenu sets the strength (Off, Light, Strong) and the direction (Left, Right,
+Auto). With *Auto* the wind turns and changes strength slowly, with an occasional gust. Snow,
+leaves and petals drift with it, and the cherry branch and the lights sway. The default is
+Light and Auto.
+
 ## Tray menu
 
 Pause/Resume (hides and freezes everything; kept across restarts), Season (Winter, Autumn,
-Spring, Auto), Santa (every 1/3/5/10 min or Off, Send Santa now), Snowfall (named Falling leaves or Falling petals in autumn and spring) (only stops new
+Spring, Auto), Santa (every 1/3/5/10 min or Off, Send Santa now), Lights (On, Multicolor
+or Warm white), Wind (Off/Light/Strong, Left/Right/Auto), Snowfall (named Falling leaves or Falling petals in autumn and spring) (only stops new
 snow; piles, snowmen and the snowplow stay), Intensity (Low/Medium/High), Snowplow interval
 (1/2/5 min, Off), Come when snow piles up, Snowplow knocks down snowmen, Send the snowplow
 now, Clear snow, Clear snowmen, Start at login, Quit. The menu follows the system language.

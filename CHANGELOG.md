@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.3.0 - 2026-12-11
+
+- **Christmas lights** (winter only): a string of small, glowing bulbs hangs in two or three
+  curved swags along the top of the screen, just below the panel (behind your windows), and a
+  short string lies on the snow on top of the four biggest visible windows. The bulbs fade
+  slowly in waves and alternating patterns (no hard blinking) and sway in the wind. New
+  *Lights* tray submenu: On/Off and Multicolor or Warm white (default: on, multicolor).
+  Santa's sleigh flies below the string.
+- **Wind:** new *Wind* tray submenu: Off, Light or Strong, and Left, Right or Auto (Auto: the
+  direction and strength change slowly, with an occasional short gust). Snow, leaves and
+  petals drift with the wind (clearly slanted when strong); the cherry branch and the lights
+  sway with it. Saved; `--wind off|light|strong` and `--wind-dir left|right|auto`. The default
+  (Light, Auto) looks like before.
+
 ## 1.2.0 - 2026-12-11
 
 - **Santa's sleigh drops presents** (winter only; in *Auto* during winter months): a sleigh

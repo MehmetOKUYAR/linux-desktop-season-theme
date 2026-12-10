@@ -16,6 +16,8 @@ from . import __version__  # noqa: E402
 from . import prefs as prefs_mod  # noqa: E402
 from . import single  # noqa: E402
 from . import santa  # noqa: E402
+from . import wind as wind_mod  # noqa: E402
+from .lights import Lights, STYLES as LIGHT_STYLES  # noqa: E402
 from . import seasons  # noqa: E402
 from .i18n import _  # noqa: E402
 from . import state  # noqa: E402
@@ -95,6 +97,11 @@ class SnowApp:
         self.sleigh = None              # Noel Baba kızağı (yalnız kışın)
         self.sleigh_art = santa.SleighArt()
         self.effects = santa.Effects(np.random.default_rng())
+        self.lights = Lights()          # kış ışık zinciri
+        self.lights.on = bool(self.prefs.get("lights", True))
+        if self.prefs.get("lights_style") in LIGHT_STYLES:
+            self.lights.style = self.prefs["lights_style"]
+        self.world.wind.set(self.prefs.get("wind"), self.prefs.get("wind_dir"))
         self._santa_due = None
         self._santa_pass = 0
         self._plow_due = None   # bir sonraki araç geçişi (run'da kurulur)
@@ -239,6 +246,10 @@ class SnowApp:
             self.clear_snowmen()
         elif cmd.startswith("season:"):
             self.set_season(cmd.split(":", 1)[1])
+        elif cmd.startswith("wind:"):
+            self.set_wind(cmd.split(":", 1)[1])
+        elif cmd.startswith("wind-dir:"):
+            self.set_wind_dir(cmd.split(":", 1)[1])
         elif cmd == "quit":
             self._quit()
         if self.tray is not None:
@@ -314,6 +325,60 @@ class SnowApp:
         if self.tray is not None:
             self.tray.sync()
 
+    # ------------------------------------------------------------------
+    # Rüzgâr ve ışıklar
+    # ------------------------------------------------------------------
+    def set_wind(self, strength: str):
+        if strength not in wind_mod.STRENGTHS:
+            return
+        self.prefs["wind"] = strength
+        prefs_mod.save(self.prefs)
+        self.world.wind.set(strength=strength)
+        if self.tray is not None:
+            self.tray.sync()
+
+    def set_wind_dir(self, direction: str):
+        if direction not in wind_mod.DIRECTIONS:
+            return
+        self.prefs["wind_dir"] = direction
+        prefs_mod.save(self.prefs)
+        self.world.wind.set(direction=direction)
+        if self.tray is not None:
+            self.tray.sync()
+
+    def set_lights(self, on: bool):
+        self.prefs["lights"] = bool(on)
+        prefs_mod.save(self.prefs)
+        self.lights.on = bool(on)
+        self.lights._next = 0.0         # bir sonraki karede kurulur ya da kaldırılır
+
+    def set_lights_style(self, style: str):
+        if style not in LIGHT_STYLES:
+            return
+        self.prefs["lights_style"] = style
+        prefs_mod.save(self.prefs)
+        self.lights.style = style
+        self.lights._next = 0.0
+
+    def _update_lights(self, now):
+        """Işıklar yalnız kışın ve açıkken; durum 4 Hz'de değişir."""
+        lights = self.lights
+        dirty = self.world.dirty_rects
+        if lights.on and self.world.season == seasons.WINTER:
+            dirty.extend(lights.update(now, self.world, self._wa, self.world.wind.norm()))
+        elif lights.chains:
+            dirty.extend(lights.clear())
+
+    def _lights_clip(self, chain, cr):
+        sw, sh = self.overlay.screen_w, self.overlay.screen_h
+        if chain.clip_key is None:
+            # üst zincir bütün pencerelerin arkasında kalır
+            self.renderer.clip_outside(cr, self.world.window_rects_shown, sw, sh)
+        else:
+            pile = self.world.window_piles.get(chain.clip_key)
+            if pile is not None:
+                self.renderer.clip_outside(cr, pile.occluders, sw, sh)
+
     def set_intensity(self, value: float):
         self.s.intensity = float(value)
         self.prefs["intensity"] = float(value)
@@ -388,14 +453,17 @@ class SnowApp:
                 self.world.season != seasons.WINTER:
             return
         wx, wy, ww, wh = self._wa
-        top, band = wy + 10, max(120.0, self.overlay.screen_h * 0.30 - 20)
+        # üst ışık zinciri varsa kızak onun altından geçer (çarpmaz)
+        clear = self.lights.top_clearance(self._wa) if self.lights.on else None
+        start = max(wy + 2, clear) if clear is not None else wy + 2
+        top, band = max(wy + 10, start), max(120.0, self.overlay.screen_h * 0.30 - 20)
         # mümkünse en üstteki pencere tepesinin üstündeki boş bantta uçar
         tops = [ry for rx, ry, rw, rh in self.world.window_rects_shown
                 if ry + rh > wy and rx < wx + ww and rx + rw > wx]
         if tops:
-            free = min(tops) - wy - 4
+            free = min(tops) - start - 4
             if free >= 70:              # kızak ~52 px + dalga payı sığar
-                top, band = wy + 2, min(band, free)
+                top, band = start, min(band, free)
         rng = self.world.rng
         # iki geçişten birinde 1–3 kutu
         drops = int(rng.integers(1, 4)) if self._santa_pass % 2 == 0 else 0
@@ -678,6 +746,7 @@ class SnowApp:
                 self.sleigh = None
                 minutes = int(self.prefs.get("santa_interval", 3))
                 self._santa_due = time.monotonic() + minutes * 60 if minutes > 0 else None
+        self._update_lights(now)
         if self.effects.active() or self.effects.boxes:
             self.effects.update(dt, self.world.dirty_rects)
         self._hidden = self.world.hidden_flakes(max(4.0, self.world.params.half))
@@ -773,6 +842,8 @@ class SnowApp:
                 self.renderer.clip_outside(cr, world.window_rects_shown, sw, sh)
                 self.renderer.draw_branch(cr, world.branch_anchor, world.branch_angle())
                 cr.restore()
+        if self.lights.chains:
+            self.lights.draw(cr, self._lights_clip)
         bodies = world.bodies
         moving = []
         for b in bodies.items:
@@ -856,6 +927,9 @@ def parse_args(argv=None):
                    help="max snow height at the screen bottom in px (default 70)")
     p.add_argument("--plow", action="store_true", help="send the snowplow now")
     p.add_argument("--santa-now", action="store_true", help="send Santa's sleigh now (winter only)")
+    p.add_argument("--wind", choices=wind_mod.STRENGTHS, help="wind strength: off, light (default) or strong")
+    p.add_argument("--wind-dir", choices=wind_mod.DIRECTIONS,
+                   help="wind direction: left, right or auto (default; slowly changing with short gusts)")
     p.add_argument("--season", choices=seasons.CHOICES,
                    help="winter (snow), autumn (leaves), spring (cherry blossoms) or auto (by month)")
     p.add_argument("--pause", action="store_true", help="pause: hide everything and stop (CPU ~0)")
@@ -879,6 +953,10 @@ def main(argv=None):
                                  ("toggle", args.toggle), ("quit", args.quit)) if on]
     if args.season:
         commands.insert(0, "season:" + args.season)
+    if args.wind:
+        commands.append("wind:" + args.wind)
+    if args.wind_dir:
+        commands.append("wind-dir:" + args.wind_dir)
     instance = single.Instance()
     if not instance.acquire():
         # zaten çalışıyor: komutu ilettikten sonra çık
@@ -906,5 +984,7 @@ def main(argv=None):
         elif cmd.startswith("season:"):
             app.prefs["season"] = cmd.split(":", 1)[1]
             prefs_mod.save(app.prefs)
+        elif cmd.startswith(("wind:", "wind-dir:")):
+            app.command(cmd)        # ayarlara yazılır, rüzgâr hemen değişir
     app.run()
     return 0

@@ -47,6 +47,9 @@ geçer, katman odak almaz. Sade bir kış ya da Linux yılbaşı teması olarak 
 - **Noel Baba kızağı hediye bırakır** (kışın): kutuya tıklayınca konfeti, kar sağanağı,
   kardan adama şapka ya da atkı veya "Mutlu Yıllar!" çıkar. Açılmayan fazla hediyeleri küçük
   bir cüce gelip götürür.
+- **Noel ışıkları** (kışın): yumuşakça parlayan ampuller ekranın üst kenarından sarkar ve en
+  büyük pencerelerin karı üstünde durur (renkli ya da sıcak beyaz).
+- **Rüzgâr:** kapalı, hafif ya da güçlü; sola, sağa ya da esintilerle kendiliğinden döner.
 - Tepsi menüsü (Türkçe ya da İngilizce), açılışta başlatma, tek örnek, düşük işlemci kullanımı.
 
 ## Ubuntu / Debian'a kurulum (.deb)
@@ -94,6 +97,8 @@ Paketi kendiniz üretmek için `./packaging/build-deb.sh` (root gerekmez; çıkt
 | `desktop-snow --toggle` | duraklatır ya da sürdürür |
 | `desktop-snow --santa-now` | Noel Baba'yı şimdi gönderir (yalnız kışın) |
 | `desktop-snow --season autumn` | mevsimi değiştirir: `winter`, `autumn`, `spring` ya da `auto` |
+| `desktop-snow --wind strong` | rüzgâr gücü: `off`, `light` (varsayılan) ya da `strong` |
+| `desktop-snow --wind-dir left` | rüzgâr yönü: `left`, `right` ya da `auto` (varsayılan) |
 | `desktop-snow --quit` | kapatır |
 | `desktop-snow --version` | sürümü yazar |
 
@@ -135,11 +140,25 @@ hemen göndermeyi tepsideki *Noel Baba* alt menüsünden seçin.
 
 ![Ubuntu masaüstünde geyikli Noel Baba kızağı hediye bırakıyor](docs/santa.gif)
 
+## Noel ışıkları ve rüzgâr
+
+Kışın ekranın üst kenarı boyunca, panelin hemen altında ve pencerelerin arkasında küçük Noel
+ışıklarından bir zincir kavis kavis sarkar; görünen en büyük dört pencerenin karı üstünde de
+kısa bir zincir durur. Ampuller sert yanıp sönmez, dalga ve sıra desenleriyle yavaşça parlayıp
+söner. Tepsideki *Işıklar* alt menüsünden kapatabilir ya da *Renkli* ile *Sıcak beyaz*
+arasında seçim yapabilirsiniz. Noel Baba'nın kızağı zincirin altından geçer.
+
+Tepsideki *Rüzgâr* alt menüsü gücü (Kapalı, Hafif, Güçlü) ve yönü (Sol, Sağ, Otomatik)
+belirler. *Otomatik*'te rüzgâr yavaşça yön ve güç değiştirir, ara sıra kısa bir esinti gelir.
+Kar, yaprak ve petaller rüzgârla sürüklenir; kiraz dalı ve ışıklar salınır. Varsayılan Hafif
+ve Otomatik'tir.
+
 ## Tepsi menüsü
 
 Duraklat/Devam et (her şeyi gizler ve dondurur; yeniden açılışta da korunur), Mevsim (Kış,
 Sonbahar, İlkbahar, Otomatik), Noel Baba (1/3/5/10 dk ya da Kapalı, Noel Baba'yı şimdi
-gönder), Kar yağışı (sonbaharda Yaprak dökümü, ilkbaharda Çiçek yağmuru)
+gönder), Işıklar (Açık, Renkli ya da Sıcak beyaz), Rüzgâr (Kapalı/Hafif/Güçlü,
+Sol/Sağ/Otomatik), Kar yağışı (sonbaharda Yaprak dökümü, ilkbaharda Çiçek yağmuru)
 (yalnız yeni karı durdurur; yığınlar, kardan adamlar ve araç kalır), Yoğunluk (Az/Orta/Çok),
 Araç aralığı (1/2/5 dk, Kapalı), Çok kar birikince gelsin, Küreyici kardan adamları yıksın,
 Kar küreme aracını şimdi gönder, Karı temizle, Kardan adamları temizle, Açılışta başlat,
