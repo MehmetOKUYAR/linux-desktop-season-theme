@@ -1,46 +1,58 @@
-# desktop-snow
+# desktop-snow — Falling Snow on Your Linux Desktop (Ubuntu / GNOME)
+
+Interactive falling snow for the Ubuntu and GNOME desktop that piles up on your windows:
+roll snowballs, build snowmen and watch a little snowplow clear the piles. A modern
+xsnow alternative.
+
+[![Latest release](https://img.shields.io/github/v/release/MehmetOKUYAR/desktop-snow)](https://github.com/MehmetOKUYAR/desktop-snow/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Platform: Linux | X11](https://img.shields.io/badge/platform-Linux%20%7C%20X11-lightgrey)
+![Python 3](https://img.shields.io/badge/python-3-3776AB?logo=python&logoColor=white)
 
 [Türkçe](README.tr.md)
 
-Interactive snowfall for the GNOME desktop on X11. Snow falls behind your windows, piles
-up on window title bars and along the bottom of the screen, and slides off when a window
-is moved, minimized or closed. Roll snowballs, stack them into snowmen and watch a small
-snowplow clear the piles. The overlay never takes focus: clicks go straight through to
-your applications.
+![Snow piling up on windows on the Ubuntu desktop, with a snowman and a snowplow](docs/demo.gif)
 
-![demo](docs/demo.gif)
+**[Download the .deb](https://github.com/MehmetOKUYAR/desktop-snow/releases/latest)**, then:
+
+```bash
+sudo apt install ./desktop-snow_1.0.1_all.deb && desktop-snow &
+```
+
+If you want snow on your Linux desktop this winter, desktop-snow is a small desktop snow
+effect that lives on top of your windows without getting in the way. Clicks pass straight
+through to your applications, and the overlay never takes focus. It makes a quiet
+winter or holiday desktop decoration, for example an Ubuntu Christmas desktop.
 
 ## Features
 
-- Snow piles up on the visible top edge of every window (client-side decorations are
-  handled) and on the bottom of the screen, above the dock.
+- **Snowfall for GNOME** that falls behind your windows and settles on the visible top edge
+  of every window (client-side decorations handled) and along the bottom of the screen,
+  above the dock.
 - Snow never falls through windows; piles hidden behind other windows are not drawn.
-- Moving, minimizing or closing a window drops its snow.
+- Moving, minimizing or closing a window makes its snow slide off.
 - The mouse pointer pushes piled snow around.
-- Hold the left button on snow and drag to roll a snowball (up to ~60 px radius). Release
-  fast to throw it, slowly to drop it.
-- Stack three balls to build a snowman (eyes, carrot nose, buttons, twig arms, scarf).
-  Double-click a ball or snowman to break it up. Snowmen are remembered between sessions.
-- A snowplow visits every few minutes, pushes the snow around, dumps it at the edge and
-  hops down to lower surfaces. It also comes when a pile gets too high. Drag it anywhere,
-  click it to turn it around. It can knock snowmen down (optional).
+- **Snowballs:** hold the left button on snow and drag to roll a ball (up to ~60 px radius).
+  Release fast to throw it, slowly to drop it.
+- **Snowmen:** stack three balls to build a snowman with eyes, a carrot nose, buttons, twig
+  arms and a scarf. Double-click to break one up. Snowmen are remembered between sessions.
+- **Snowplow:** visits every few minutes, pushes the snow, dumps it at the edge and hops down
+  to lower surfaces. It also comes when a pile gets too high. Drag it anywhere, click it to
+  turn it around. It can knock snowmen down (optional).
+- **Pause / Resume** from the tray: everything is hidden and frozen (no CPU use) and comes
+  back exactly as it was.
 - Snow melts slowly; snowfall pauses over fullscreen windows and while the screen is locked.
-- Pause/Resume from the tray: everything is hidden and frozen (no CPU use) and comes back
-  exactly as it was.
-- Tray menu, start at login, single instance, low CPU use.
+- Tray menu (English or Turkish), start at login, single instance, low CPU use.
 
-## Requirements
+## Install on Ubuntu / Debian (.deb)
 
-- Ubuntu 22.04 or 24.04 (or another Debian-based distribution with GNOME).
-- **An X11 session.** It does not work on Wayland. On the login screen click the gear
-  icon and choose **"Ubuntu on Xorg"**. Check with `echo $XDG_SESSION_TYPE` (should print `x11`).
-- A compositing window manager (GNOME Shell is one).
-- For the tray icon on GNOME: the AppIndicator extension (`gnome-shell-extension-appindicator`,
-  enabled by default on Ubuntu).
+Used on **Ubuntu 22.04** (GNOME, Xorg); the package installs and starts on **Ubuntu 24.04**
+(use the Xorg session there). It should also work on **Debian** with GNOME on Xorg and on
+**Linux Mint (X11)**, but those are untested.
 
-## Install (.deb)
-
-Download `desktop-snow_1.0.1_all.deb` from the [latest release](https://github.com/MehmetOKUYAR/desktop-snow/releases/latest), then:
+1. Download `desktop-snow_1.0.1_all.deb` and `SHA256SUMS` from the
+   [latest release](https://github.com/MehmetOKUYAR/desktop-snow/releases/latest).
+2. Install and start it:
 
 ```bash
 sha256sum -c SHA256SUMS            # optional: verify the download
@@ -48,10 +60,10 @@ sudo apt install ./desktop-snow_1.0.1_all.deb
 desktop-snow &
 ```
 
-Or open **Desktop Snow** from the applications menu. On first run it adds itself to
-`~/.config/autostart` so it starts at login; turn this off from the tray menu.
+You can also open **Desktop Snow** from the applications menu. On first run it adds itself
+to `~/.config/autostart` so the snow starts at login; turn this off from the tray menu.
 
-## Run from source
+### Run from source
 
 ```bash
 sudo apt install python3-gi python3-gi-cairo python3-cairo python3-numpy \
@@ -61,10 +73,10 @@ cd desktop-snow
 ./desktop-snow
 ```
 
-Build the package yourself with `./packaging/build-deb.sh` (no root needed; the result
-lands in `dist/`).
+Build the package yourself with `./packaging/build-deb.sh` (no root needed; the result lands
+in `dist/`).
 
-## Usage
+## Usage (snowballs, snowmen, snowplow)
 
 | Command | What it does |
 |---|---|
@@ -81,19 +93,73 @@ lands in `dist/`).
 
 Only one instance runs; a second call passes its command to the running one.
 
-**Tray menu:** Pause/Resume (hides and freezes everything; the state is kept across
-restarts), Snowfall (only stops new snow; piles, snowmen and the snowplow stay), Intensity (Low/Medium/High), Snowplow interval
-(1/2/5 min, Off), Come when snow piles up, Snowplow knocks down snowmen, Send the
-snowplow now, Clear snow, Clear snowmen, Start at login, Quit. The menu follows the
-system language (English or Turkish).
+- **Roll a snowball:** press and hold on piled snow, drag, release.
+- **Build a snowman:** drop a ball on top of another; the third ball makes a snowman.
+- **Move things:** grab a resting ball, a snowman or the snowplow and drop it elsewhere.
+- **Break up:** double-click a ball or a snowman.
 
-## Settings and files
+## Tray menu
+
+Pause/Resume (hides and freezes everything; kept across restarts), Snowfall (only stops new
+snow; piles, snowmen and the snowplow stay), Intensity (Low/Medium/High), Snowplow interval
+(1/2/5 min, Off), Come when snow piles up, Snowplow knocks down snowmen, Send the snowplow
+now, Clear snow, Clear snowmen, Start at login, Quit. The menu follows the system language.
+
+Settings and saved snowmen are stored in your home folder:
 
 | Path | Content |
 |---|---|
 | `~/.config/desktop-snow/settings.json` | tray menu choices |
 | `~/.config/desktop-snow/state.json` | saved snowmen and snowballs |
 | `~/.config/autostart/desktop-snow.desktop` | start at login |
+
+## Requirements (X11 / Xorg — Wayland not supported)
+
+- Ubuntu 22.04, Ubuntu 24.04 or another Debian-based distribution with GNOME.
+- **An X11 (Xorg) session.** Wayland is not supported, because a Wayland app cannot place a
+  click-through overlay above other windows or read their positions.
+- A compositing window manager (GNOME Shell is one).
+- For the tray icon on GNOME: the AppIndicator extension (`gnome-shell-extension-appindicator`,
+  enabled by default on Ubuntu).
+
+**How to switch to Xorg:** log out, click your user name, then click the gear icon in the
+bottom-right corner and choose **"Ubuntu on Xorg"** (or "GNOME on Xorg"). Log in. Check with
+`echo $XDG_SESSION_TYPE`; it should print `x11`.
+
+## Performance (CPU / RAM)
+
+About 5–8% of one CPU core and 60–70 MB of RAM at the default settings (30 fps) on a 1080p
+screen, and about 0% while paused. Use `--fps 24` or a lower intensity to reduce it further.
+Only the changed parts of the screen are redrawn.
+
+## FAQ
+
+**How do I get snow on my Ubuntu desktop?**
+Install the `.deb` from the [latest release](https://github.com/MehmetOKUYAR/desktop-snow/releases/latest)
+and run `desktop-snow`, or start *Desktop Snow* from the applications menu. You need an Xorg session.
+
+**Is there an xsnow alternative that piles snow on windows?**
+Yes, that is what desktop-snow does: snow settles on the visible top edge of each window and
+on the bottom of the screen, slides off when you move a window, and works with a compositing
+GNOME desktop.
+
+**Does it work on Wayland?**
+No. The program exits with a message on Wayland. Switch to "Ubuntu on Xorg" on the login
+screen (see [Requirements](#requirements-x11--xorg--wayland-not-supported)).
+
+**Snow stopped falling. Why?**
+A fullscreen window (video, game) or the lock screen pauses it. Also check *Pause/Resume* and
+*Snowfall* in the tray menu.
+
+**There is no tray icon.**
+Enable the AppIndicator extension, or control the app with the command line options above.
+
+**Can I still click my windows through the snow?**
+Yes. Clicks are only caught on piled snow, snowballs, snowmen and the snowplow; everywhere
+else they reach the window underneath.
+
+**Does it work with multiple monitors?**
+It covers the whole X screen; it is mostly tested on a single monitor.
 
 ## Uninstall
 
@@ -103,32 +169,9 @@ sudo apt remove desktop-snow
 rm -r ~/.config/desktop-snow ~/.config/autostart/desktop-snow.desktop   # optional: your settings
 ```
 
-## Performance
-
-About 5–8% of one CPU core and 60–70 MB of RAM at the default settings (30 fps) on a
-1080p screen. Use `--fps 24` or a lower intensity to reduce it further. Only changed parts
-of the screen are redrawn.
-
-## FAQ
-
-**Nothing appears.** Make sure you are on X11 (`echo $XDG_SESSION_TYPE`). On Wayland the
-program exits with a message.
-
-**Snow stopped falling.** A fullscreen window (video, game) or the lock screen pauses it.
-Also check *Pause/Resume* and *Snowfall* in the tray menu.
-
-**There is no tray icon.** Enable the AppIndicator extension, or control the app with the
-command line options above.
-
-**Can I click through the snow?** Yes. Clicks are only caught on piled snow, snowballs,
-snowmen and the snowplow; everywhere else they reach the window underneath.
-
-**Does it work with multiple monitors?** It covers the whole X screen; it is mostly tested
-on a single monitor.
-
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 Demo background: Ubuntu default wallpaper (`warty-final-ubuntu.png`) © Canonical Ltd,
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The demo GIF and screenshot
