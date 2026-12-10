@@ -129,3 +129,7 @@ on a single monitor.
 ## License
 
 MIT, see [LICENSE](LICENSE).
+
+Demo background: Ubuntu default wallpaper (`warty-final-ubuntu.png`) © Canonical Ltd,
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The demo GIF and screenshot
+in `docs/` are shared under the same license.

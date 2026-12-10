@@ -125,3 +125,7 @@ kardan adamların ve aracın üstünde yakalanır; başka her yerde alttaki penc
 ## Lisans
 
 MIT, bkz. [LICENSE](LICENSE).
+
+Demo arka planı: Ubuntu varsayılan duvar kâğıdı (`warty-final-ubuntu.png`) © Canonical Ltd,
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). `docs/` altındaki demo GIF ve
+ekran görüntüsü de aynı lisansla paylaşılır.
