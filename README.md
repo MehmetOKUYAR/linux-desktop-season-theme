@@ -125,9 +125,9 @@ Snowmen and leaf piles are saved separately, so switching seasons does not lose 
 
 ## Santa's sleigh and presents
 
-In winter (and in *Auto* during winter months) Santa's sleigh flies in above your windows
-every 3 minutes (the first time about a minute after start), wanders for 20–30 seconds with a
-U-turn or two and flies off. Every second visit it drops 1–3 presents. Click a present to open it: confetti, a short snow shower, a hat or a new scarf for
+In winter (and in *Auto* during winter months) Santa's sleigh visits every 3 minutes (the first
+time about a minute after start) for 20–30 seconds: it flies across above your windows, leaves
+the screen and comes back from the same side at a different height. Every second visit it drops 1–3 presents. Click a present to open it: confetti, a short snow shower, a hat or a new scarf for
 the nearest snowman (kept), or "Happy New Year!". Click the sleigh and Santa waves and drops
 one more. Up to 5 unopened presents stay on screen; older ones sink into the snow, and any
 present sinks after 10 minutes. The snowplow pushes presents aside instead of crushing them.

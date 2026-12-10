@@ -1,6 +1,6 @@
 """Noel Baba kızağı (yalnız kışın), hediye sürprizleri: konfeti ve kısa yazı.
 
-Kızak ekranın üst bandında dönüşler yaparak dalgalı gezinir, arkasında sönen parıltı
+Kızak ekranın üst bandından birkaç kez düz geçer (her seferinde ekrandan çıkıp yeniden girer), arkasında sönen parıltı
 bırakır, bazı geçişlerde hediye kutusu düşürür. Çizim önceden hazırlanmış karelerden
 yapılır (geyiklerin dörtnala adımları), böylece geçiş sırasında işlemci düşük kalır.
 """
@@ -14,8 +14,6 @@ BOX = (-28, -45, 104, 7)
 FRAMES = 4              # dörtnala döngüsü: iki ana poz + iki ara geçiş
 GALLOP_HZ = 2.6         # saniyedeki adım döngüsü
 WAVE_TIME = 1.6         # tıklanınca el sallama süresi (s)
-TURN_TIME = 1.8         # U dönüşünün süresi (s)
-TURN_LIFT = 14.0        # dönüşte kavisin yüksekliği (px)
 SPARKLE_LIFE = 1.1      # parıltının sönme süresi (s)
 CONFETTI_LIFE = 1.8
 TEXT_LIFE = 2.0
@@ -25,98 +23,98 @@ CONFETTI_COLORS = ((0.95, 0.25, 0.30), (0.25, 0.65, 0.95), (0.98, 0.80, 0.20),
 
 
 class Sleigh:
-    """Bir geziş: kenardan girer, üst bantta 1–2 U dönüşüyle 20–30 sn dolaşır, kenardan çıkar."""
+    """Bir ziyaret: 1–3 düz geçiş. Kızak bir kenardan girer, karşı kenardan tamamen çıkar,
+    1–2 sn ekran dışında kalır, sonra farklı bir yükseklikte yeniden girer (ekranda dönüş yok)."""
 
     def __init__(self, rng, area, drops):
         x0, top, width, band = area     # uçuş alanı: sol x, üst y, genişlik, yükseklik
         self.rng = rng
-        self.dir = 1 if rng.random() < 0.5 else -1     # o anki bakış yönü
-        self.sx = 1.0                   # dönüşte yatay ölçek (1 → ince → 1)
-        self.amp = float(rng.uniform(6, max(6.5, min(14, band * 0.18))))
-        # dalganın ve dönüş kavisinin tepesinde de dibinde de bandın içinde kalsın
-        low = top - BOX[1] + self.amp + TURN_LIFT + 2
-        high = max(low, top + band - BOX[3] - self.amp)
-        self.base_y = float(rng.uniform(low, high))
+        self.sx = 1.0
+        # dalga bandın içinde kalsın: kızak ~52 px, kalan payın yarısı dalga genliği
+        room = band - (BOX[3] - BOX[1])
+        self.amp = float(rng.uniform(min(3.0, max(0.0, room / 2)), max(0.5, min(12.0, room / 2))))
+        self.low = top - BOX[1] + self.amp
+        self.high = max(self.low, top + band - BOX[3] - self.amp)
         self.period = float(rng.uniform(3.0, 4.5))
-        self.speed = float(rng.uniform(120, 180))
-        self.segments = self._plan(x0, width, int(rng.integers(1, 3)))
-        self.duration = self.segments[-1][1]
+        self.passes = self._plan(x0, width)
+        self.duration = self.passes[-1][1]
         self.t = 0.0
-        self.x, self.y = self.segments[0][3], self.base_y
+        p = self.passes[0]
+        self.dir, self.x, self.base_y = p[4], p[2], p[5]
+        self.y = self.base_y
         self.tilt = 0.0
         self.wave_t = 0.0
         self.sparkles = []      # [x, y, yaş, boyut]
-        # hediyeler geziş boyunca dağıtılır (zaman olarak)
-        self.drop_ts = sorted(rng.uniform(0.15, 0.85, drops) * self.duration)
+        # hediyeler ziyaret boyunca dağıtılır (yalnız kızak ekrandayken bırakılır)
+        self.drop_ts = sorted(rng.uniform(0.1, 0.9, drops) * self.duration)
         self.extra_drops = 0    # tıklanınca bırakılacak kutu
         self.screen = (x0, x0 + width)
         self.done = False
         self.last_box = None
 
-    def _plan(self, x0, width, turns):
-        """Zaman çizelgesi: [(t0, t1, tür, başlangıç x, bitiş x, yön)]; dönüşler yerinde U çizer."""
+    def _plan(self, x0, width):
+        """Geçişler: [(t0, t1, başlangıç x, bitiş x, yön, yükseklik)]; toplam ~20–30 sn."""
+        rng = self.rng
         margin = BOX[2] + 40
-        d = self.dir
-        start = x0 - margin if d > 0 else x0 + width + margin
-        far, near = x0 + width * 0.86, x0 + width * 0.14
-
-        def build(turns, speed):
-            segs, t, x, dd = [], 0.0, start, d
-            for k in range(turns):
-                # ilk dönüş ekranın öbür yakasında, ikincisi geri dönüşte biraz daha içeride
-                target = (far if dd > 0 else near) if k == 0 else \
-                    (x0 + width * (0.72 if dd > 0 else 0.28))
-                dt = abs(target - x) / speed
-                segs.append((t, t + dt, "line", x, target, dd))
-                t += dt
-                segs.append((t, t + TURN_TIME, "turn", target, target, dd))
-                t += TURN_TIME
-                x, dd = target, -dd
-            end = x0 + width + margin if dd > 0 else x0 - margin
-            segs.append((t, t + abs(end - x) / speed, "line", x, end, dd))
-            return segs
-        segs = build(turns, self.speed)
-        # geziş 20–30 sn sürsün: kısaysa ikinci dönüş eklenir, gerekirse hız (≥120) ayarlanır
-        if segs[-1][1] < 20 and turns < 2:
-            turns = 2
-            segs = build(turns, self.speed)
-        elif segs[-1][1] > 30 and turns > 1:
-            turns = 1                   # geniş ekranda tek dönüş yeter
-            segs = build(turns, self.speed)
-        total = segs[-1][1]
-        turn_t = turns * TURN_TIME
-        if total < 20 or total > 30:
-            goal = 20.0 if total < 20 else 30.0
-            dist = (total - turn_t) * self.speed
-            self.speed = max(120.0, min(180.0, dist / max(1.0, goal - turn_t)))
-            segs = build(turns, self.speed)
-        return segs
+        dist = width + 2 * margin
+        gaps = [float(rng.uniform(1.0, 2.0)) for _ in range(2)]
+        options = []
+        for n in (3, 2, 1):
+            g = sum(gaps[:n - 1])
+            lo = max(120.0, n * dist / (30.0 - g))      # 30 sn'yi aşmasın
+            hi = min(180.0, n * dist / (20.0 - g))      # 20 sn'den kısa kalmasın
+            if lo <= hi:
+                options.append((n, lo, hi))
+        if options:
+            # 2–3 geçiş tercih edilir; geniş ekranda sayı kendiliğinden azalır
+            n, lo, hi = options[int(rng.integers(0, min(2, len(options))))]
+            speed = float(rng.uniform(lo, hi))
+        else:
+            n = 1
+            speed = 180.0 if dist / 180.0 > 20 else 120.0
+        passes, t = [], 0.0
+        d = 1 if rng.random() < 0.5 else -1
+        ys = rng.uniform(self.low, self.high, n)
+        if n > 1 and self.high - self.low > 12:
+            # art arda geçişler belirgin biçimde farklı yükseklikte
+            ys = np.linspace(self.low, self.high, n)[rng.permutation(n)]
+        for k in range(n):
+            if k:
+                t += gaps[k - 1]
+                d = -d      # çıktığı kenardan geri girer, ters yöne uçar
+            start = x0 - margin if d > 0 else x0 + width + margin
+            end = x0 + width + margin if d > 0 else x0 - margin
+            passes.append((t, t + dist / speed, start, end, d, float(ys[k])))
+            t += dist / speed
+        self.speed = speed
+        return passes
 
     def _pos(self, t):
-        """(x, dalgasız y kayması, yön, yatay ölçek, yatay hız)."""
-        for t0, t1, kind, xa, xb, d in self.segments:
+        """(x, yükseklik, yön); geçişler arasında ekran dışında bekler."""
+        prev = self.passes[0]
+        for p in self.passes:
+            t0, t1, xa, xb, d, y = p
+            if t < t0:
+                return prev[3], prev[5], prev[4]        # ekran dışında, bir sonraki geçişi bekler
             if t <= t1:
-                u = (t - t0) / max(1e-6, t1 - t0)
-                if kind == "line":
-                    return xa + (xb - xa) * u, 0.0, d, 1.0, d * self.speed
-                # U dönüşü: önce yavaşlar, kısa bir kavisle yükselir, ölçek inceltip yön değiştirir
-                r = self.speed * TURN_TIME / math.pi
-                x = xa + d * r * math.sin(math.pi * u)
-                lift = -TURN_LIFT * math.sin(math.pi * u)
-                c = math.cos(math.pi * u)
-                return x, lift, d if u < 0.5 else -d, max(0.12, abs(c)), d * self.speed * c
-        t0, t1, kind, xa, xb, d = self.segments[-1]
-        return xb, 0.0, d, 1.0, d * self.speed
+                u = (t - t0) / (t1 - t0)
+                return xa + (xb - xa) * u, y, d
+            prev = p
+        return prev[3], prev[5], prev[4]
+
+    def visible(self):
+        x, w = self.x, BOX[2] - BOX[0]
+        return self.screen[0] - w < x < self.screen[1] + w
 
     def update(self, dt, drop_cb):
         self.t += dt
-        y_prev = self.y
-        x, lift, d, sx, vx = self._pos(min(self.t, self.duration))
-        self.x, self.dir, self.sx = x, d, sx
-        self.y = self.base_y + lift + self.amp * math.sin(self.t * 2 * math.pi / self.period)
-        vy = (self.y - y_prev) / max(dt, 1e-3)
+        x, base, d = self._pos(min(self.t, self.duration))
+        self.x, self.base_y, self.dir = x, base, d
+        w = 2 * math.pi / self.period
+        self.y = base + self.amp * math.sin(self.t * w)
         # yükseliş/alçalışa göre hafif burun eğimi
-        self.tilt = max(-0.15, min(0.15, 0.6 * vy / max(abs(vx), 60.0))) * self.dir
+        vy = self.amp * w * math.cos(self.t * w)
+        self.tilt = max(-0.12, min(0.12, 0.6 * vy / self.speed)) * self.dir
         if self.wave_t > 0:
             self.wave_t = max(0.0, self.wave_t - dt)
         # parıltı izi: kızağın arkasından
@@ -125,18 +123,23 @@ class Sleigh:
             s[1] += 8 * dt
         self.sparkles = [s for s in self.sparkles if s[2] < SPARKLE_LIFE]
         alive = self.t < self.duration
-        if alive and self.rng.random() < 0.9:
+        if alive and self.visible() and self.rng.random() < 0.9:
             back = self.x - self.dir * 27 * self.sx
             self.sparkles.append([back + self.rng.normal(0, 3), self.y - 8 + self.rng.normal(0, 3),
                                   0.0, float(self.rng.uniform(1.5, 3.0))])
         # hediye: çuvalın altından düşer (yalnız kızak ekrandayken)
         sack_x = self.x - self.dir * 11 * self.sx
-        on_screen = self.screen[0] + 20 < sack_x < self.screen[1] - 20
-        while self.drop_ts and self.t >= self.drop_ts[0]:
-            if not on_screen:
-                break
-            self.drop_ts.pop(0)
-            drop_cb(sack_x, self.y - 20, self.dir * 50.0)
+        on_screen = self.screen[0] + 60 < sack_x < self.screen[1] - 60
+        if self.drop_ts and self.t >= self.drop_ts[0]:
+            if on_screen:
+                self.drop_ts.pop(0)     # karede en çok bir kutu: üst üste düşmesin
+                drop_cb(sack_x, self.y - 20, self.dir * 50.0)
+                if self.drop_ts and self.drop_ts[0] < self.t + 0.6:
+                    self.drop_ts[0] = self.t + 0.6     # kutular arasında en az ~100 px
+            else:
+                # kızak ekran dışındaysa kutu biraz sonraya, ekranda olacağı ana kayar
+                self.drop_ts[0] = self.t + float(self.rng.uniform(0.6, 1.4))
+                self.drop_ts.sort()
         while self.extra_drops > 0 and alive:
             self.extra_drops -= 1
             drop_cb(sack_x, self.y - 20, self.dir * 50.0)
