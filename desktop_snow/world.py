@@ -30,6 +30,7 @@ class World:
         self.branch_anchor = (width, 0)  # ilkbahar dalının tutunduğu köşe
         self.branch_gust = 0.0          # imleç esintisinde dal biraz daha sallanır
         self._gust_prev = None
+        self.burst_t = 0.0              # hediye sürprizi: kısa yoğun kar sağanağı (s)
         self.floor = Pile(0, height, width, settings.column_width,
                           self.cap(True), is_floor=True)
         self.window_piles = {}          # xid -> Pile
@@ -239,10 +240,14 @@ class World:
         p = self.params
         # Yeni taneler (kışta yaprak/petal yerine kar)
         flakes_now = len(f) - f.count_kind(KIND_CHUNK)
-        self._spawn_acc += s.spawn_rate * p.spawn_mult * dt if self.snowing else 0.0
+        boost = 1.0
+        if self.burst_t > 0:
+            self.burst_t = max(0.0, self.burst_t - dt)
+            boost = 4.0
+        self._spawn_acc += s.spawn_rate * p.spawn_mult * boost * dt if self.snowing or boost > 1 else 0.0
         n_new = int(self._spawn_acc)
         self._spawn_acc -= n_new
-        n_new = min(n_new, max(0, int(s.max_flakes * p.max_mult) - flakes_now))
+        n_new = min(n_new, max(0, int(s.max_flakes * p.max_mult * min(boost, 2.0)) - flakes_now))
         if self.season == WINTER:
             f.spawn_flakes(n_new, self.width, s)
         elif self.season == AUTUMN:

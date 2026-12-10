@@ -1,2 +1,2 @@
 """desktop-snow: GNOME X11 için etkileşimli masaüstü karı."""
-__version__ = "1.1.0"
+__version__ = "1.2.0"

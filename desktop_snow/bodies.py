@@ -9,7 +9,7 @@ import time
 
 import numpy as np
 
-BALL, SNOWMAN = "ball", "snowman"
+BALL, SNOWMAN, GIFT = "ball", "snowman", "gift"
 REST, HELD, FLY = 0, 1, 2
 FLOOR = "floor"
 
@@ -26,6 +26,11 @@ CLICK_TIME = 0.30       # tıklama sayılan en uzun basış (s)
 SHAKE_TIME = 0.28       # araç çarpınca sarsıntı süresi (s)
 PLOW_SHARE = 0.4        # parçalanan karın araç yüküne eklenen payı
 DEBRIS_LIFE = 3.5       # konan süsün kaybolmadan önceki süresi (s)
+GIFT_R = 13.0           # hediye kutusunun yarı genişliği (px)
+GIFT_MAX = 5            # ekranda en çok açılmamış kutu
+GIFT_LIFE = 600.0       # açılmamış kutu bu kadar sonra karın içine batar (s)
+OPEN_TIME = 0.7         # kutu açılma animasyonu (s)
+SINK_TIME = 1.6         # kutunun kara batma süresi (s)
 
 
 def radius_for(mass: float) -> float:
@@ -54,6 +59,15 @@ class Body:
         self.shake_t = 0.0      # araç çarptı: kısa sarsıntı, sonra parçalanır
         self.smash_dir = 0      # parçaların saçılacağı yön
         self.last_box = None    # önceki karedeki çizim kutusu (kirli bölge için)
+        self.extras = {}        # kardan adam süsleri: {"hat": True, "scarf": renk no}
+        self.age = 0.0          # hediye: yaşı (s)
+        self.open_t = 0.0       # hediye: açılma animasyonu ilerlemesi (s)
+        self.sink_t = 0.0       # hediye: kara batma ilerlemesi (s)
+
+    @property
+    def busy(self):
+        """Açılan ya da batan hediye: tıklanmaz, taşınmaz."""
+        return self.open_t > 0 or self.sink_t > 0
 
     # --- geometri ---------------------------------------------------------
     def radii(self):
@@ -98,6 +112,10 @@ class Body:
         height = (self.y - top) * s
         half *= s
         pad += 3 if self.shake_t > 0 else 0
+        if self.kind == SNOWMAN and self.extras.get("hat"):
+            pad += int(rs[2] * 1.1)     # şapka başın üstüne taşar
+        if self.kind == GIFT and self.open_t > 0:
+            pad += int(rs[0] * 2.5)     # açılan kapak yukarı fırlar
         return (int(self.x - half - pad), int(self.y - height - pad),
                 int(2 * half + 2 * pad + 1), int(height + 2 * pad + 4))
 
@@ -120,6 +138,7 @@ class Bodies:
         self.changed = False    # kaydedilecek değişiklik var mı
         self.debris = []        # saçılan süsler: havuç, kömür, dal, atkı parçası
         self.on_smash = None    # parçalanınca araca yük eklemek için geri çağrı
+        self.on_gift_open = None    # hediye açılınca sürpriz için geri çağrı
 
     # ------------------------------------------------------------------
     # Yardımcılar
@@ -158,7 +177,7 @@ class Bodies:
 
     def body_at(self, px, py):
         for b in reversed(self.items):
-            if b is not self.held and self.is_shown(b) and b.hit(px, py):
+            if b is not self.held and not b.busy and self.is_shown(b) and b.hit(px, py):
                 if b.state == REST:
                     pile = self.surface_pile(b)
                     if pile is not None and self._occluded(pile, px, py):
@@ -231,6 +250,14 @@ class Bodies:
         h = self._hold or {}
         moved = math.hypot(px - h.get("x", px), py - h.get("y", py))
         quick = (t - h.get("t", t)) < CLICK_TIME and moved < CLICK_MOVE
+        if b.kind == GIFT and quick:
+            # hediyeye tek tıklama: yerinde açılır
+            st, surf, off, sup, ox, oy = h["old"]
+            b.state, b.surface, b.offset, b.support, b.x, b.y = st, surf, off, sup, ox, oy
+            if b.state != REST:
+                b.state = FLY
+            self.open_gift(b)
+            return
         if quick and not h.get("new") and self.w.season == "autumn":
             # sonbahar: yaprak tepesine tek tıklama onu dağıtır
             self.dissolve(b, burst=True)
@@ -261,7 +288,7 @@ class Bodies:
 
     def double_click(self, px, py):
         b = self.held or self.body_at(px, py)
-        if b is not None:
+        if b is not None and b.kind != GIFT:
             self.held = None
             self.dissolve(b)
 
@@ -333,6 +360,73 @@ class Bodies:
         self.w.field.spawn_chunks(xs, ys, vx, vy, total / n, self.w.s.max_particles + 200)
         self.changed = True
 
+    # ------------------------------------------------------------------
+    # Hediyeler
+    # ------------------------------------------------------------------
+    def unopened_gifts(self):
+        return [b for b in self.items if b.kind == GIFT and not b.busy]
+
+    def add_gift(self, x, y, vx=0.0):
+        """Kızaktan düşen kutu; en çok GIFT_MAX açılmamış kutu kalır (fazlası batar)."""
+        gifts = self.unopened_gifts()
+        while len(gifts) >= GIFT_MAX:
+            self.sink_gift(min(gifts, key=lambda g: g.id))
+            gifts = self.unopened_gifts()
+        b = Body(GIFT, x, y, [mass_for(GIFT_R)])
+        b.vx, b.vy = vx, 40.0
+        self.items.append(b)
+        self._mark(b)
+        return b
+
+    def open_gift(self, b):
+        if b.busy:
+            return
+        b.open_t = 1e-3
+        self._mark(b)
+        if self.on_gift_open is not None:
+            self.on_gift_open(b)
+
+    def sink_gift(self, b):
+        if b.busy:
+            return
+        if b is self.held:
+            self.held = None
+        b.sink_t = 1e-3
+        self._mark(b)
+
+    def _update_gift(self, b, dt):
+        """Hediye: yaşlanır, açılır ya da batar; bitince listeden çıkar."""
+        b.age += dt
+        if b.open_t > 0 or b.sink_t > 0:
+            if b.open_t > 0:
+                b.open_t += dt
+            else:
+                b.sink_t += dt
+            self._mark(b)
+            if b.open_t >= OPEN_TIME or b.sink_t >= SINK_TIME:
+                self.items.remove(b)
+            return True
+        if b.age >= GIFT_LIFE and b.state == REST:
+            self.sink_gift(b)
+        return False
+
+    def push_gift(self, b, pile, edge_x, direction):
+        """Küreyici kutuyu ezmez, önünde iter; yüzeyin ucundan çıkınca düşer."""
+        r = b.r
+        b.offset = edge_x + direction * (r + 1) - pile.x
+        if not (0 <= b.offset < pile.width):
+            self._fall(b)
+            b.vx = direction * 90.0
+        else:
+            b.x = pile.x + b.offset
+        self._mark(b)
+
+    def nearest_snowman(self, x, y):
+        men = [b for b in self.items if b.kind == SNOWMAN and b.state == REST]
+        if not men:
+            return None
+        return min(men, key=lambda m: (m.x - x) ** 2 + (m.y - y) ** 2)
+
     def _dust(self, x, y, r, speed):
         rng = self.w.rng
         n = int(min(30, 6 + speed / 80))
@@ -349,6 +443,8 @@ class Bodies:
         now = time.monotonic() if now is None else now
         self._update_debris(dt)
         for b in list(self.items):
+            if b.kind == GIFT and self._update_gift(b, dt):
+                continue
             if b.shake_t > 0:
                 if b.state != REST:
                     b.shake_t = 0.0     # kullanıcı tuttu: parçalanmaz
@@ -557,7 +653,8 @@ class Bodies:
     # Kalıcılık
     # ------------------------------------------------------------------
     def to_state(self):
-        rest = [b for b in self.items if b.state == REST]
+        # hediyeler kalıcı değildir (zamanla batarlar)
+        rest = [b for b in self.items if b.state == REST and b.kind != GIFT]
         # destekler önce yazılsın
         rest.sort(key=self.stack_height)
         index = {b.id: i for i, b in enumerate(rest)}
@@ -569,6 +666,8 @@ class Bodies:
                 "offset": b.offset,
                 "support": index.get(b.support.id) if b.support is not None else None,
             })
+            if b.extras:
+                out[-1]["extras"] = b.extras
         return out
 
     def load_state(self, data):
@@ -576,6 +675,8 @@ class Bodies:
         for d in data:
             try:
                 b = Body(d["kind"], d["x"], d["y"], d["masses"])
+                if isinstance(d.get("extras"), dict):
+                    b.extras = dict(d["extras"])
             except (KeyError, TypeError):
                 made.append(None)
                 continue

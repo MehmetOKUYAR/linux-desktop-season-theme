@@ -17,7 +17,7 @@ bir alternatif.
 **[.deb dosyasını indirin](https://github.com/MehmetOKUYAR/desktop-snow/releases/latest)**, sonra:
 
 ```bash
-sudo apt install ./desktop-snow_1.1.0_all.deb && desktop-snow &
+sudo apt install ./desktop-snow_1.2.0_all.deb && desktop-snow &
 ```
 
 Ubuntu masaüstüne kar yağdırmak istiyorsanız desktop-snow pencerelerinizin üstünde, işinize
@@ -42,6 +42,8 @@ geçer, katman odak almaz. Sade bir kış ya da Linux yılbaşı teması olarak 
   gibi geri gelir.
 - Kar yavaşça erir; tam ekran pencerede ve ekran kilitliyken yağış durur.
 - **Mevsimler:** kış karı, sonbahar yaprak dökümü, ilkbahar kiraz çiçeği ya da aya göre *Otomatik*.
+- **Noel Baba kızağı hediye bırakır** (kışın): kutuya tıklayınca konfeti, kar sağanağı,
+  kardan adama şapka ya da atkı veya "Mutlu Yıllar!" çıkar.
 - Tepsi menüsü (Türkçe ya da İngilizce), açılışta başlatma, tek örnek, düşük işlemci kullanımı.
 
 ## Ubuntu / Debian'a kurulum (.deb)
@@ -51,12 +53,12 @@ geçer, katman odak almaz. Sade bir kış ya da Linux yılbaşı teması olarak 
 üzerinde de çalışması beklenir, ama denenmedi.
 
 1. [Son sürüm sayfasından](https://github.com/MehmetOKUYAR/desktop-snow/releases/latest)
-   `desktop-snow_1.1.0_all.deb` ve `SHA256SUMS` dosyalarını indirin.
+   `desktop-snow_1.2.0_all.deb` ve `SHA256SUMS` dosyalarını indirin.
 2. Kurun ve başlatın:
 
 ```bash
 sha256sum -c SHA256SUMS            # isteğe bağlı: indirmeyi doğrula
-sudo apt install ./desktop-snow_1.1.0_all.deb
+sudo apt install ./desktop-snow_1.2.0_all.deb
 desktop-snow &
 ```
 
@@ -87,6 +89,7 @@ Paketi kendiniz üretmek için `./packaging/build-deb.sh` (root gerekmez; çıkt
 | `desktop-snow --pause` | duraklatır: her şeyi gizler ve durdurur |
 | `desktop-snow --resume` | kaldığı yerden sürdürür |
 | `desktop-snow --toggle` | duraklatır ya da sürdürür |
+| `desktop-snow --santa-now` | Noel Baba'yı şimdi gönderir (yalnız kışın) |
 | `desktop-snow --season autumn` | mevsimi değiştirir: `winter`, `autumn`, `spring` ya da `auto` |
 | `desktop-snow --quit` | kapatır |
 | `desktop-snow --version` | sürümü yazar |
@@ -115,10 +118,23 @@ Kardan adamlar ve yaprak tepeleri ayrı saklanır; mevsim değiştirince kaybolm
 ![Ubuntu masaüstünde pencerelerin üstünde biriken sonbahar yaprakları](docs/autumn.gif)
 ![Ubuntu masaüstünde kiraz dalı ve düşen petaller](docs/spring.gif)
 
+## Noel Baba kızağı ve hediyeler
+
+Kışın (ve *Otomatik*'te kış aylarında) Noel Baba'nın kızağı 3 dakikada bir ekranın üst
+kısmından geçer; ilk geliş açılıştan yaklaşık bir dakika sonradır. İki geçişten birinde 1–3
+hediye bırakır. Kutuya tıklayınca açılır: konfeti, kısa bir kar sağanağı, en yakın kardan adama
+şapka ya da yeni atkı (kalıcı) veya "Mutlu Yıllar!". Kızağa tıklarsanız Noel Baba el sallar ve
+bir kutu daha bırakır. Ekranda en çok 5 açılmamış kutu kalır; eskisi karın içine batar, her kutu
+10 dakika sonra kendiliğinden batar. Kar küreme aracı kutuları ezmez, iter. Sıklığı ya da
+hemen göndermeyi tepsideki *Noel Baba* alt menüsünden seçin.
+
+![Ubuntu masaüstünde geyikli Noel Baba kızağı hediye bırakıyor](docs/santa.gif)
+
 ## Tepsi menüsü
 
 Duraklat/Devam et (her şeyi gizler ve dondurur; yeniden açılışta da korunur), Mevsim (Kış,
-Sonbahar, İlkbahar, Otomatik), Kar yağışı (sonbaharda Yaprak dökümü, ilkbaharda Çiçek yağmuru)
+Sonbahar, İlkbahar, Otomatik), Noel Baba (1/3/5/10 dk ya da Kapalı, Noel Baba'yı şimdi
+gönder), Kar yağışı (sonbaharda Yaprak dökümü, ilkbaharda Çiçek yağmuru)
 (yalnız yeni karı durdurur; yığınlar, kardan adamlar ve araç kalır), Yoğunluk (Az/Orta/Çok),
 Araç aralığı (1/2/5 dk, Kapalı), Çok kar birikince gelsin, Küreyici kardan adamları yıksın,
 Kar küreme aracını şimdi gönder, Karı temizle, Kardan adamları temizle, Açılışta başlat,

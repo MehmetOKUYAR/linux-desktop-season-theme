@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.2.0 - 2026-12-10
+
+- **Santa's sleigh drops presents** (winter only; in *Auto* during winter months): a sleigh
+  with three galloping reindeer crosses the top of the screen every few minutes on a gentle
+  wave, leaving a fading sparkle trail. Every second visit it drops 1–3 presents that land on
+  snow, windows or the floor.
+- **Presents:** click one to open it: confetti, a short heavy snow shower, a hat or a new
+  scarf for the nearest snowman (saved), or a "Happy New Year!" greeting. At most 5 unopened
+  presents; older ones sink into the snow, and any present sinks after 10 minutes.
+  The snowplow pushes presents instead of crushing them.
+- Click the sleigh and Santa waves and drops an extra present.
+- New *Santa* tray submenu: every 1/3/5/10 minutes or Off (default 3; first visit about a
+  minute after start) and *Send Santa now*; `--santa-now` on the command line.
+  Santa does not come while paused, over fullscreen windows or when the screen is locked.
+- The *Snowfall* item is named *Falling leaves* in autumn and *Falling petals* in spring.
+
 ## 1.1.0 - 2026-12-10
 
 - **Seasons:** new *Season* submenu in the tray (Winter, Autumn, Spring, Auto) and

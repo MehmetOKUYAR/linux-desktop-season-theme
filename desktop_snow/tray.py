@@ -6,6 +6,8 @@ from gi.repository import Gtk  # noqa: E402
 
 from .i18n import _  # noqa: E402
 from .seasons import CHOICES as SEASONS, resolve  # noqa: E402
+
+SANTA_INTERVALS = (1, 3, 5, 10, 0)     # dakika; 0 = kapalı
 from .prefs import INTENSITY_LEVELS, PLOW_INTERVALS, REPO_DIR  # noqa: E402
 
 try:
@@ -61,6 +63,25 @@ class Tray:
             self.season_items.append((it, name))
         season_item.set_submenu(sub)
         menu.append(season_item)
+
+        santa_item = Gtk.MenuItem(label=_("santa"))
+        sub = Gtk.Menu()
+        group = None
+        self.santa_items = []
+        for minutes in SANTA_INTERVALS:
+            label = _("off") if minutes == 0 else _("minutes").format(minutes)
+            it = Gtk.RadioMenuItem.new_with_label_from_widget(group, label)
+            group = it
+            it.set_active(int(prefs.get("santa_interval", 3)) == minutes)
+            it.connect("toggled", self._on_santa_interval, minutes)
+            sub.append(it)
+            self.santa_items.append((it, minutes))
+        sub.append(Gtk.SeparatorMenuItem())
+        now_item = Gtk.MenuItem(label=_("santa_now"))
+        now_item.connect("activate", lambda *_a: self.app.command("santa"))
+        sub.append(now_item)
+        santa_item.set_submenu(sub)
+        menu.append(santa_item)
 
         self.snow_item = Gtk.CheckMenuItem(label=self._fall_label())
         self.snow_item.set_active(prefs["enabled"])
@@ -133,6 +154,10 @@ class Tray:
         """Yağış maddesinin adı mevsime göre: kar, yaprak ya da petal."""
         season = resolve(self.app.prefs.get("season", "winter"))
         return _({"autumn": "snowfall_autumn", "spring": "snowfall_spring"}.get(season, "snowfall"))
+
+    def _on_santa_interval(self, item, minutes):
+        if item.get_active() and not self._syncing:
+            self.app.set_santa_interval(minutes)
 
     def _on_season(self, item, name):
         if item.get_active() and not self._syncing:

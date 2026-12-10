@@ -276,6 +276,10 @@ class Plow:
                 continue
             r = b.radii()[0]
             gap = (b.x - r - front) if self.dir > 0 else (front - (b.x + r))
+            if b.kind == "gift":
+                if not b.busy and -r <= gap <= 2:
+                    bodies.push_gift(b, pile, front, self.dir)    # kutu ezilmez, itilir
+                continue
             if self.w.plow_smash:
                 if -r <= gap <= 2:
                     if b.shake_t <= 0:

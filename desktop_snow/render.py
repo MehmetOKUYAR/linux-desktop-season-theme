@@ -427,6 +427,27 @@ COAL = (0.13, 0.13, 0.16)
 STICK = (0.42, 0.27, 0.14)
 SCARF = (0.80, 0.12, 0.16)
 SCARF_DARK = (0.62, 0.07, 0.11)
+SCARVES = ((SCARF, SCARF_DARK), ((0.16, 0.62, 0.30), (0.08, 0.44, 0.18)),
+           ((0.20, 0.40, 0.85), (0.10, 0.24, 0.62)))
+
+
+def _top_hat(cr, y, r):
+    """Kardan adama hediye: siyah silindir şapka, kırmızı bantlı."""
+    cr.save()
+    cr.translate(0, y)
+    cr.rotate(-0.12)
+    cr.save()
+    cr.scale(r * 0.95, r * 0.18)
+    cr.arc(0, 0, 1, 0, 2 * math.pi)
+    cr.restore()
+    cr.set_source_rgb(0.10, 0.10, 0.12)
+    cr.fill()
+    cr.rectangle(-r * 0.58, -r * 1.0, r * 1.16, r * 1.0)
+    cr.fill()
+    cr.rectangle(-r * 0.58, -r * 0.32, r * 1.16, r * 0.2)
+    cr.set_source_rgb(0.80, 0.12, 0.16)
+    cr.fill()
+    cr.restore()
 
 
 def _snow_sphere(cr, cx, cy, r):
@@ -486,6 +507,8 @@ def draw_snowman(cr, body, resting: bool):
     """Alt orta noktası (body.x, body.y) olan sevimli kardan adam."""
     rs = body.radii()
     r0, r1, r2 = rs[0], rs[1], rs[2]
+    # hediyeden gelen atkı rengi ve şapka
+    scarf, scarf_dark = SCARVES[int(body.extras.get("scarf", 0)) % len(SCARVES)]
     s = body.pop_scale()
     cr.save()
     cr.translate(body.x, body.y)
@@ -522,7 +545,7 @@ def draw_snowman(cr, body, resting: bool):
     cr.scale(1.0, band_h / (r2 * 1.04))
     cr.arc(0, 0, r2 * 1.04, 0, 2 * math.pi)
     cr.restore()
-    cr.set_source_rgb(*SCARF)
+    cr.set_source_rgb(*scarf)
     cr.fill()
     # sarkan uç
     tail_w = band_h * 0.95
@@ -532,7 +555,7 @@ def draw_snowman(cr, body, resting: bool):
     cr.rotate(-0.18)
     length = r1 * 0.85
     cr.rectangle(-tail_w / 2, 0, tail_w, length)
-    cr.set_source_rgb(*SCARF_DARK)
+    cr.set_source_rgb(*scarf_dark)
     cr.fill()
     cr.set_source_rgba(1, 1, 1, 0.55)
     cr.set_line_width(max(0.8, tail_w * 0.12))
@@ -541,7 +564,7 @@ def draw_snowman(cr, body, resting: bool):
         cr.line_to(tail_w / 2, length * f)
     cr.stroke()
     # püsküller
-    cr.set_source_rgb(*SCARF_DARK)
+    cr.set_source_rgb(*scarf_dark)
     cr.set_line_width(max(0.7, tail_w * 0.1))
     for i in range(4):
         fx = -tail_w / 2 + tail_w * (i + 0.5) / 4
@@ -558,6 +581,9 @@ def draw_snowman(cr, body, resting: bool):
     cr.set_source_rgba(1, 0.6, 0.6, 0.45)
     cr.set_line_width(max(0.8, band_h * 0.18))
     cr.stroke()
+
+    if body.extras.get("hat"):
+        _top_hat(cr, c2 - r2 * 0.72, r2)
 
     # Yüz: gözler, yanaklar, havuç burun, gülümseme
     for sx in (-1, 1):

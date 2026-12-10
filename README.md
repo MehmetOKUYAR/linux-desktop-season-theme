@@ -16,7 +16,7 @@ leaves and spring cherry blossoms. A modern xsnow alternative.
 **[Download the .deb](https://github.com/MehmetOKUYAR/desktop-snow/releases/latest)**, then:
 
 ```bash
-sudo apt install ./desktop-snow_1.1.0_all.deb && desktop-snow &
+sudo apt install ./desktop-snow_1.2.0_all.deb && desktop-snow &
 ```
 
 If you want snow on your Linux desktop this winter, desktop-snow is a small desktop snow
@@ -43,6 +43,8 @@ winter or holiday desktop decoration, for example an Ubuntu Christmas desktop.
   back exactly as it was.
 - Snow melts slowly; snowfall pauses over fullscreen windows and while the screen is locked.
 - **Seasons:** winter snow, autumn leaves or spring cherry blossoms, or *Auto* by month.
+- **Santa's sleigh drops presents** in winter: click a present for confetti, a snow shower,
+  a hat or scarf for your snowman, or a "Happy New Year!" greeting.
 - Tray menu (English or Turkish), start at login, single instance, low CPU use.
 
 ## Install on Ubuntu / Debian (.deb)
@@ -51,13 +53,13 @@ Used on **Ubuntu 22.04** (GNOME, Xorg); the package installs and starts on **Ubu
 (use the Xorg session there). It should also work on **Debian** with GNOME on Xorg and on
 **Linux Mint (X11)**, but those are untested.
 
-1. Download `desktop-snow_1.1.0_all.deb` and `SHA256SUMS` from the
+1. Download `desktop-snow_1.2.0_all.deb` and `SHA256SUMS` from the
    [latest release](https://github.com/MehmetOKUYAR/desktop-snow/releases/latest).
 2. Install and start it:
 
 ```bash
 sha256sum -c SHA256SUMS            # optional: verify the download
-sudo apt install ./desktop-snow_1.1.0_all.deb
+sudo apt install ./desktop-snow_1.2.0_all.deb
 desktop-snow &
 ```
 
@@ -89,6 +91,7 @@ in `dist/`).
 | `desktop-snow --pause` | pause: hide everything and stop |
 | `desktop-snow --resume` | resume where it left off |
 | `desktop-snow --toggle` | pause or resume |
+| `desktop-snow --santa-now` | send Santa's sleigh now (winter only) |
 | `desktop-snow --season autumn` | switch season: `winter`, `autumn`, `spring` or `auto` |
 | `desktop-snow --quit` | quit |
 | `desktop-snow --version` | print the version |
@@ -118,10 +121,22 @@ Snowmen and leaf piles are saved separately, so switching seasons does not lose 
 ![Autumn leaves piling up on windows on the Ubuntu desktop](docs/autumn.gif)
 ![Spring cherry blossom branch and falling petals on the Ubuntu desktop](docs/spring.gif)
 
+## Santa's sleigh and presents
+
+In winter (and in *Auto* during winter months) Santa's sleigh crosses the top of the screen
+every 3 minutes, the first time about a minute after start. Every second visit it drops 1–3
+presents. Click a present to open it: confetti, a short snow shower, a hat or a new scarf for
+the nearest snowman (kept), or "Happy New Year!". Click the sleigh and Santa waves and drops
+one more. Up to 5 unopened presents stay on screen; older ones sink into the snow, and any
+present sinks after 10 minutes. The snowplow pushes presents aside instead of crushing them.
+Change how often Santa comes, or send him now, from the *Santa* tray submenu.
+
+![Santa's sleigh with reindeer dropping presents on the Ubuntu desktop](docs/santa.gif)
+
 ## Tray menu
 
 Pause/Resume (hides and freezes everything; kept across restarts), Season (Winter, Autumn,
-Spring, Auto), Snowfall (named Falling leaves or Falling petals in autumn and spring) (only stops new
+Spring, Auto), Santa (every 1/3/5/10 min or Off, Send Santa now), Snowfall (named Falling leaves or Falling petals in autumn and spring) (only stops new
 snow; piles, snowmen and the snowplow stay), Intensity (Low/Medium/High), Snowplow interval
 (1/2/5 min, Off), Come when snow piles up, Snowplow knocks down snowmen, Send the snowplow
 now, Clear snow, Clear snowmen, Start at login, Quit. The menu follows the system language.

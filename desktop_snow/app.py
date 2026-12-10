@@ -15,11 +15,13 @@ from gi.repository import Gdk, Gio, GLib, Gtk  # noqa: E402
 from . import __version__  # noqa: E402
 from . import prefs as prefs_mod  # noqa: E402
 from . import single  # noqa: E402
+from . import santa  # noqa: E402
 from . import seasons  # noqa: E402
+from .i18n import _  # noqa: E402
 from . import state  # noqa: E402
 from .plow import heavy_target, new_plow  # noqa: E402
 from .tray import Tray  # noqa: E402
-from .bodies import BALL, REST  # noqa: E402
+from .bodies import BALL, GIFT, REST  # noqa: E402
 from .config import Settings  # noqa: E402
 from . import render  # noqa: E402
 from .overlay import Overlay  # noqa: E402
@@ -34,6 +36,7 @@ SAVE_DELAY = 3.0    # değişiklikten sonra kaydetme gecikmesi (s)
 PASSIVE_MS = 16         # boş masaüstünde basılıyken yoklama aralığı (~60 Hz)
 HEAVY_COOLDOWN = 30.0   # çok kar tetiği için son ziyaretten sonra bekleme (s)
 SEASON_FADE = 2.5       # mevsim değişince eskisinin solma süresi (s)
+SANTA_FIRST = 60.0      # açılıştan sonra ilk Noel Baba geçişi (s)
 
 
 class ScreenLockWatch:
@@ -89,6 +92,11 @@ class SnowApp:
         self._last_input = 0.0
         self._save_due = None
         self.plow = None
+        self.sleigh = None              # Noel Baba kızağı (yalnız kışın)
+        self.sleigh_art = santa.SleighArt()
+        self.effects = santa.Effects(np.random.default_rng())
+        self._santa_due = None
+        self._santa_pass = 0
         self._plow_due = None   # bir sonraki araç geçişi (run'da kurulur)
         self._last_plow = 0.0
         self._last_plow_end = -1e9      # son ziyaretin bittiği an
@@ -113,6 +121,9 @@ class SnowApp:
         prefs_mod.write_autostart(bool(self.prefs["autostart"]))
         self.world.plow_smash = bool(self.prefs.get("plow_smash", True))
         self.world.bodies.on_smash = self._smash_to_plow
+        self.world.bodies.on_gift_open = self._on_gift_open
+        if int(self.prefs.get("santa_interval", 3)) > 0:
+            self._santa_due = time.monotonic() + SANTA_FIRST
         self.tray = Tray(self)
         self.world.snowing = bool(self.prefs["enabled"])
         self._reset_plow_timer()
@@ -149,6 +160,8 @@ class SnowApp:
                 gap = now - self._paused_at
                 if self._plow_due is not None:
                     self._plow_due += gap
+                if self._santa_due is not None:
+                    self._santa_due += gap      # Noel Baba sayacı da donar
                 self._last_plow_end += gap
                 self._paused_at = None
             self._last = now
@@ -198,6 +211,7 @@ class SnowApp:
             self.world.slow_step(min(1.0, now - self._last_slow))
             self._last_slow = now
             self._schedule_plow()
+            self._schedule_santa()
             self._update_input_region()
             self._maybe_save()
             self._raise_counter += 1
@@ -211,6 +225,8 @@ class SnowApp:
     def command(self, cmd):
         if cmd == "plow":
             self.send_plow()
+        elif cmd == "santa":
+            self.send_santa()
         elif cmd == "toggle":
             self.set_paused(not self.prefs.get("paused"))
         elif cmd == "pause":
@@ -265,6 +281,7 @@ class SnowApp:
             world.bodies.release(world.bodies.held.x, world.bodies.held.y, time.monotonic())
         state.save(world.bodies.to_state(), season=world.season)
         self.plow = None
+        self.sleigh = None
         self._set_world_season(target)
         world.bodies.load_state(state.load(season=target))
         world.snowing = bool(self.prefs["enabled"])
@@ -272,6 +289,9 @@ class SnowApp:
         self._full_redraw = True
         self._input_rects = None
         self._reset_plow_timer()
+        minutes = int(self.prefs.get("santa_interval", 3))
+        if target == seasons.WINTER and minutes > 0:
+            self._santa_due = time.monotonic() + minutes * 60    # kışa dönünce sayaç yeniden kurulur
         self._update_input_region(force=True)
 
     def set_enabled(self, on: bool):
@@ -351,6 +371,70 @@ class SnowApp:
         self._last_plow = time.monotonic()
         self._plow_due = None       # ziyaret sürerken sayaç durur
 
+    # ------------------------------------------------------------------
+    # Noel Baba
+    # ------------------------------------------------------------------
+    def set_santa_interval(self, minutes: int):
+        self.prefs["santa_interval"] = int(minutes)
+        prefs_mod.save(self.prefs)
+        self._santa_due = time.monotonic() + minutes * 60 if minutes > 0 else None
+
+    def send_santa(self):
+        """Kızağı şimdi gönderir (yalnız kışın; duraklatma/tam ekran/geçişte gelmez)."""
+        if self.sleigh is not None or self.paused or self._fade is not None or \
+                self.world.season != seasons.WINTER:
+            return
+        wx, wy, ww, wh = self._wa
+        band = max(120.0, self.overlay.screen_h * 0.30 - 20)
+        rng = self.world.rng
+        # iki geçişten birinde 1–3 kutu
+        drops = int(rng.integers(1, 4)) if self._santa_pass % 2 == 0 else 0
+        self._santa_pass += 1
+        self.sleigh = santa.Sleigh(rng, (wx, wy + 10, ww, band), drops)
+        self._santa_due = None          # geçiş sürerken sayaç durur
+
+    def _schedule_santa(self):
+        if self._santa_due is not None and time.monotonic() >= self._santa_due and self.sleigh is None:
+            if self.world.season == seasons.WINTER:
+                self.send_santa()
+            else:
+                self._santa_due = None
+
+    def _drop_gift(self, x, y, vx):
+        # pencerenin önüne düşmesin: kızak bir pencerenin arkasındaysa kutu bırakılmaz
+        if any(rx <= x < rx + rw and ry <= y < ry + rh for rx, ry, rw, rh in self.world.window_rects_shown):
+            return
+        self.world.bodies.add_gift(x, y, vx)
+
+    def _on_gift_open(self, b):
+        """Kutu açıldı: konfeti ve rastgele bir sürpriz."""
+        bodies = self.world.bodies
+        rng = self.world.rng
+        cx, cy = b.x, b.y - b.r
+        self.effects.burst(cx, cy, 30)
+        man = bodies.nearest_snowman(cx, cy)
+        options = ["confetti", "snow", "text"]
+        if man is not None:
+            options += ["hat"] * (0 if man.extras.get("hat") else 2) + ["scarf"]
+        pick = options[int(rng.integers(0, len(options)))]
+        if pick == "confetti":
+            self.effects.burst(cx, cy, 110)
+        elif pick == "snow":
+            self.world.burst_t = 5.0
+        elif pick == "text":
+            sw = self.overlay.screen_w
+            self.effects.text(_("happy"), min(max(cx, 180), sw - 180), max(cy - 30, 40))
+        else:
+            if pick == "hat":
+                man.extras["hat"] = True
+            else:
+                man.extras["scarf"] = (int(man.extras.get("scarf", 0)) + 1) % 3
+            man.pop_t = 0.45
+            bodies._mark(man)
+            bodies.changed = True
+            top = man.centers()[-1]
+            self.effects.burst(top[0], top[1] - top[2], 40)
+
     def _schedule_plow(self):
         """Sabit aralıkla (varsayılan 2 dk) ya da çok kar birikince araç gelir."""
         if self.plow is not None:
@@ -377,6 +461,10 @@ class SnowApp:
             self._touch()
             return True
         if ev.type == Gdk.EventType.BUTTON_PRESS:
+            sl = self.sleigh
+            if sl is not None and sl.contains(ev.x_root, ev.y_root):
+                sl.click()      # Noel Baba el sallar, bir kutu daha bırakır
+                return True
             plow = self.plow
             if plow is not None and plow.shown() and plow.contains(ev.x_root, ev.y_root):
                 plow.press(ev.x_root, ev.y_root, time.monotonic())   # aracı tut
@@ -433,6 +521,12 @@ class SnowApp:
                 x1 = int(min(pile.x + pile.width, x0 + INPUT_CHUNK * pile.col_w))
                 part.union(cairo.RectangleInt(x0, int(pile.y) - top, x1 - x0, top))
             for ox, oy, ow, oh in pile.occluders:
+                part.subtract(cairo.RectangleInt(int(ox), int(oy), int(ow), int(oh)))
+            region.union(part)
+        sl = self.sleigh
+        if sl is not None and sl.t < sl.duration:
+            part = cairo.Region(cairo.RectangleInt(*sl.bbox(pad=40)))
+            for ox, oy, ow, oh in world.window_rects_shown:
                 part.subtract(cairo.RectangleInt(int(ox), int(oy), int(ow), int(oh)))
             region.union(part)
         plow = self.plow
@@ -541,6 +635,24 @@ class SnowApp:
                 self.plow = None
                 self._last_plow_end = time.monotonic()
                 self._reset_plow_timer()    # aralık ziyaret bitince başlar
+        sl = self.sleigh
+        if sl is not None:
+            sl.update(dt, self._drop_gift)
+            dirty = self.world.dirty_rects
+            box = sl.bbox()
+            dirty.append(box)
+            if sl.last_box is not None and sl.last_box != box:
+                dirty.append(sl.last_box)
+            sl.last_box = box
+            tb = sl.trail_box()
+            if tb is not None:
+                dirty.append(tb)
+            if sl.done:
+                self.sleigh = None
+                minutes = int(self.prefs.get("santa_interval", 3))
+                self._santa_due = time.monotonic() + minutes * 60 if minutes > 0 else None
+        if self.effects.active() or self.effects.boxes:
+            self.effects.update(dt, self.world.dirty_rects)
         self._hidden = self.world.hidden_flakes(max(4.0, self.world.params.half))
         self._queue_dirty()
         return True
@@ -659,6 +771,15 @@ class SnowApp:
                 self.renderer.clip_outside(cr, pile.occluders, sw, sh)
             render.draw_plow(cr, plow, self.renderer)
             cr.restore()
+        # kızak, parıltı ve sürprizler de pencerelerin arkasından geçer
+        if self.sleigh is not None or self.effects.active():
+            cr.save()
+            self.renderer.clip_outside(cr, world.window_rects_shown, sw, sh)
+            if self.sleigh is not None:
+                self.sleigh_art.ensure(cr.get_target())
+                self.sleigh_art.draw(cr, self.sleigh)
+            self.effects.draw(cr)
+            cr.restore()
         # düşen taneler ve parçacıklar bütün pencerelerin arkasından geçer
         cr.save()
         self.renderer.clip_outside(cr, world.window_rects_shown, sw, sh)
@@ -675,7 +796,9 @@ class SnowApp:
         if dx:
             cr.save()
             cr.translate(dx, 0)
-        if b.kind == BALL and self.world.season == seasons.AUTUMN:
+        if b.kind == GIFT:
+            santa.draw_gift(cr, b, resting)
+        elif b.kind == BALL and self.world.season == seasons.AUTUMN:
             self.renderer.draw_heap(cr, b, resting)
         elif b.kind == BALL:
             render.draw_ball(cr, b, resting)
@@ -697,6 +820,7 @@ def parse_args(argv=None):
     p.add_argument("--max-ground-pile", type=float, default=70.0,
                    help="max snow height at the screen bottom in px (default 70)")
     p.add_argument("--plow", action="store_true", help="send the snowplow now")
+    p.add_argument("--santa-now", action="store_true", help="send Santa's sleigh now (winter only)")
     p.add_argument("--season", choices=seasons.CHOICES,
                    help="winter (snow), autumn (leaves), spring (cherry blossoms) or auto (by month)")
     p.add_argument("--pause", action="store_true", help="pause: hide everything and stop (CPU ~0)")
@@ -716,7 +840,7 @@ def parse_args(argv=None):
 
 def main(argv=None):
     args = parse_args(argv)
-    commands = [c for c, on in (("plow", args.plow), ("pause", args.pause), ("resume", args.resume),
+    commands = [c for c, on in (("plow", args.plow), ("santa", args.santa_now), ("pause", args.pause), ("resume", args.resume),
                                  ("toggle", args.toggle), ("quit", args.quit)) if on]
     if args.season:
         commands.insert(0, "season:" + args.season)
@@ -740,8 +864,8 @@ def main(argv=None):
     app.instance = instance
     instance.listen(app.command)
     for cmd in commands:
-        if cmd == "plow":
-            GLib.timeout_add(1500, lambda: (app.command("plow"), False)[1])
+        if cmd in ("plow", "santa"):
+            GLib.timeout_add(1500, lambda c=cmd: (app.command(c), False)[1])
         elif cmd in ("toggle", "pause", "resume"):
             app.command(cmd)
         elif cmd.startswith("season:"):
