@@ -121,7 +121,7 @@ Snowmen and leaf piles are saved separately, so switching seasons does not lose 
 ## Tray menu
 
 Pause/Resume (hides and freezes everything; kept across restarts), Season (Winter, Autumn,
-Spring, Auto), Snowfall (only stops new
+Spring, Auto), Snowfall (named Falling leaves or Falling petals in autumn and spring) (only stops new
 snow; piles, snowmen and the snowplow stay), Intensity (Low/Medium/High), Snowplow interval
 (1/2/5 min, Off), Come when snow piles up, Snowplow knocks down snowmen, Send the snowplow
 now, Clear snow, Clear snowmen, Start at login, Quit. The menu follows the system language.

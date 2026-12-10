@@ -118,7 +118,7 @@ Kardan adamlar ve yaprak tepeleri ayrı saklanır; mevsim değiştirince kaybolm
 ## Tepsi menüsü
 
 Duraklat/Devam et (her şeyi gizler ve dondurur; yeniden açılışta da korunur), Mevsim (Kış,
-Sonbahar, İlkbahar, Otomatik), Kar yağışı
+Sonbahar, İlkbahar, Otomatik), Kar yağışı (sonbaharda Yaprak dökümü, ilkbaharda Çiçek yağmuru)
 (yalnız yeni karı durdurur; yığınlar, kardan adamlar ve araç kalır), Yoğunluk (Az/Orta/Çok),
 Araç aralığı (1/2/5 dk, Kapalı), Çok kar birikince gelsin, Küreyici kardan adamları yıksın,
 Kar küreme aracını şimdi gönder, Karı temizle, Kardan adamları temizle, Açılışta başlat,

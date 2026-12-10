@@ -11,6 +11,8 @@ _TEXTS = {
     "spring": ("Spring", "İlkbahar"),
     "auto": ("Auto", "Otomatik"),
     "snowfall": ("Snowfall", "Kar yağışı"),
+    "snowfall_autumn": ("Falling leaves", "Yaprak dökümü"),
+    "snowfall_spring": ("Falling petals", "Çiçek yağmuru"),
     "intensity": ("Intensity", "Yoğunluk"),
     "low": ("Low", "Az"),
     "medium": ("Medium", "Orta"),

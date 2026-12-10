@@ -5,7 +5,7 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk  # noqa: E402
 
 from .i18n import _  # noqa: E402
-from .seasons import CHOICES as SEASONS  # noqa: E402
+from .seasons import CHOICES as SEASONS, resolve  # noqa: E402
 from .prefs import INTENSITY_LEVELS, PLOW_INTERVALS, REPO_DIR  # noqa: E402
 
 try:
@@ -62,7 +62,7 @@ class Tray:
         season_item.set_submenu(sub)
         menu.append(season_item)
 
-        self.snow_item = Gtk.CheckMenuItem(label=_("snowfall"))
+        self.snow_item = Gtk.CheckMenuItem(label=self._fall_label())
         self.snow_item.set_active(prefs["enabled"])
         self.snow_item.connect("toggled", self._on_snow)
         menu.append(self.snow_item)
@@ -129,6 +129,11 @@ class Tray:
         if not self._syncing:
             self.app.set_enabled(item.get_active())
 
+    def _fall_label(self):
+        """Yağış maddesinin adı mevsime göre: kar, yaprak ya da petal."""
+        season = resolve(self.app.prefs.get("season", "winter"))
+        return _({"autumn": "snowfall_autumn", "spring": "snowfall_spring"}.get(season, "snowfall"))
+
     def _on_season(self, item, name):
         if item.get_active() and not self._syncing:
             self.app.set_season(name)
@@ -159,6 +164,7 @@ class Tray:
             return
         self._syncing = True
         self.snow_item.set_active(self.app.prefs["enabled"])
+        self.snow_item.set_label(self._fall_label())
         for it, name in self.season_items:
             it.set_active(self.app.prefs.get("season", "winter") == name)
         paused = bool(self.app.prefs.get("paused"))
