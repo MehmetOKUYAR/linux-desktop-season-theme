@@ -5,6 +5,11 @@ import os
 _TEXTS = {
     "pause": ("Pause", "Duraklat"),
     "resume": ("Resume", "Devam et"),
+    "season": ("Season", "Mevsim"),
+    "winter": ("Winter", "Kış"),
+    "autumn": ("Autumn", "Sonbahar"),
+    "spring": ("Spring", "İlkbahar"),
+    "auto": ("Auto", "Otomatik"),
     "snowfall": ("Snowfall", "Kar yağışı"),
     "intensity": ("Intensity", "Yoğunluk"),
     "low": ("Low", "Az"),

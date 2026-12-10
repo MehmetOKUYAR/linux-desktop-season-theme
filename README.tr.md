@@ -2,7 +2,8 @@
 
 Ubuntu ve GNOME masaüstü için pencerelerin üstünde biriken, etkileşimli bir masaüstü kar
 efekti: kartopu yuvarlayın, kardan adam yapın, küçük bir kar küreme aracının yığınları
-temizlemesini izleyin. xsnow'a modern bir alternatif.
+temizlemesini izleyin. Ayrıca sonbahar yaprak dökümü ve ilkbahar kiraz çiçeği. xsnow'a modern
+bir alternatif.
 
 [![Son sürüm](https://img.shields.io/github/v/release/MehmetOKUYAR/desktop-snow)](https://github.com/MehmetOKUYAR/desktop-snow/releases/latest)
 [![Lisans: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -16,7 +17,7 @@ temizlemesini izleyin. xsnow'a modern bir alternatif.
 **[.deb dosyasını indirin](https://github.com/MehmetOKUYAR/desktop-snow/releases/latest)**, sonra:
 
 ```bash
-sudo apt install ./desktop-snow_1.0.1_all.deb && desktop-snow &
+sudo apt install ./desktop-snow_1.1.0_all.deb && desktop-snow &
 ```
 
 Ubuntu masaüstüne kar yağdırmak istiyorsanız desktop-snow pencerelerinizin üstünde, işinize
@@ -40,6 +41,7 @@ geçer, katman odak almaz. Sade bir kış ya da Linux yılbaşı teması olarak 
 - **Duraklat / Devam et:** her şey gizlenir ve donar (işlemci kullanmaz), devam edince kaldığı
   gibi geri gelir.
 - Kar yavaşça erir; tam ekran pencerede ve ekran kilitliyken yağış durur.
+- **Mevsimler:** kış karı, sonbahar yaprak dökümü, ilkbahar kiraz çiçeği ya da aya göre *Otomatik*.
 - Tepsi menüsü (Türkçe ya da İngilizce), açılışta başlatma, tek örnek, düşük işlemci kullanımı.
 
 ## Ubuntu / Debian'a kurulum (.deb)
@@ -49,12 +51,12 @@ geçer, katman odak almaz. Sade bir kış ya da Linux yılbaşı teması olarak 
 üzerinde de çalışması beklenir, ama denenmedi.
 
 1. [Son sürüm sayfasından](https://github.com/MehmetOKUYAR/desktop-snow/releases/latest)
-   `desktop-snow_1.0.1_all.deb` ve `SHA256SUMS` dosyalarını indirin.
+   `desktop-snow_1.1.0_all.deb` ve `SHA256SUMS` dosyalarını indirin.
 2. Kurun ve başlatın:
 
 ```bash
 sha256sum -c SHA256SUMS            # isteğe bağlı: indirmeyi doğrula
-sudo apt install ./desktop-snow_1.0.1_all.deb
+sudo apt install ./desktop-snow_1.1.0_all.deb
 desktop-snow &
 ```
 
@@ -85,6 +87,7 @@ Paketi kendiniz üretmek için `./packaging/build-deb.sh` (root gerekmez; çıkt
 | `desktop-snow --pause` | duraklatır: her şeyi gizler ve durdurur |
 | `desktop-snow --resume` | kaldığı yerden sürdürür |
 | `desktop-snow --toggle` | duraklatır ya da sürdürür |
+| `desktop-snow --season autumn` | mevsimi değiştirir: `winter`, `autumn`, `spring` ya da `auto` |
 | `desktop-snow --quit` | kapatır |
 | `desktop-snow --version` | sürümü yazar |
 
@@ -95,9 +98,27 @@ Tek örnek çalışır; ikinci çağrı komutunu çalışan örneğe iletir.
 - **Taşıma:** duran topu, kardan adamı ya da aracı tutup başka yere bırakın.
 - **Dağıtma:** topa ya da kardan adama çift tıklayın.
 
+## Mevsimler (kış karı, sonbahar yaprak dökümü, ilkbahar kiraz çiçeği)
+
+Mevsimi tepsi menüsünden (*Mevsim*) ya da `--season` ile seçin; seçim saklanır. Mevsim
+değişince mevcut yığınlar solar ve yeni mevsim yağmaya başlar. Varsayılan kış.
+
+| Mevsim | Ne olur |
+|---|---|
+| **Kış** | kar, kartopu, kardan adam ve kar küreme aracı (yukarıdaki her şey) |
+| **Sonbahar** | kırmızı, turuncu, sarı ve kahverengi yapraklar dönerek ve salınarak düşer, pencerelerde birikir; hızlı geçen fare onları savurur; yaprakların üstünde basılı tutup sürükleyince yaprak tepesi oluşur, tepeye tıklayınca dağılır; yeşil bir yaprak üfleyici yığınları temizler |
+| **İlkbahar** | sağ üst köşeden sarkan kiraz dalı rüzgârla salınır; pembe petaller yana sürüklenerek süzülür, ince bir örtü bırakıp yavaşça solar; fareyi dalın yanında sallayınca daha çok petal düşer |
+| **Otomatik** | Aralık–Şubat kış, Mart–Mayıs ilkbahar, Eylül–Kasım sonbahar; Haziran–Ağustos'ta da ilkbahar |
+
+Kardan adamlar ve yaprak tepeleri ayrı saklanır; mevsim değiştirince kaybolmazlar.
+
+![Ubuntu masaüstünde pencerelerin üstünde biriken sonbahar yaprakları](docs/autumn.gif)
+![Ubuntu masaüstünde kiraz dalı ve düşen petaller](docs/spring.gif)
+
 ## Tepsi menüsü
 
-Duraklat/Devam et (her şeyi gizler ve dondurur; yeniden açılışta da korunur), Kar yağışı
+Duraklat/Devam et (her şeyi gizler ve dondurur; yeniden açılışta da korunur), Mevsim (Kış,
+Sonbahar, İlkbahar, Otomatik), Kar yağışı
 (yalnız yeni karı durdurur; yığınlar, kardan adamlar ve araç kalır), Yoğunluk (Az/Orta/Çok),
 Araç aralığı (1/2/5 dk, Kapalı), Çok kar birikince gelsin, Küreyici kardan adamları yıksın,
 Kar küreme aracını şimdi gönder, Karı temizle, Kardan adamları temizle, Açılışta başlat,

@@ -1,5 +1,6 @@
 """Kar yığınları: bir yüzeyin (pencere üst kenarı ya da ekran altı) yükseklik haritası."""
 import math
+import random
 
 import numpy as np
 
@@ -23,6 +24,7 @@ class Pile:
         self.shown = True       # etkin çalışma alanında ve küçültülmemiş mi
         self.dirty = True       # yeniden çizim gerekiyor mu
         self.occluders = []     # bu yığını örten pencere dikdörtgenleri (x, y, w, h)
+        self.seed = random.randrange(1 << 16)   # yaprak/petal dokusunun sabit deseni
 
     # --- geometri ---------------------------------------------------------
     def bounds(self):

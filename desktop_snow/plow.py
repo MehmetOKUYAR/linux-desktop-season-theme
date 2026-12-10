@@ -193,6 +193,8 @@ class Plow:
         self.x = pile.x + self.offset
         self._push(pile, abs(step))
         self._maybe_puff()
+        if self.w.season == "autumn":
+            self._blow_leaves(dt)
 
         # öbür uca vardı: yük kenardan dökülür, araç çıkar
         front = self.offset + FRONT * self.dir
@@ -308,6 +310,21 @@ class Plow:
             ahead = int((front + self.dir * (8 + self.load ** 0.5)) / pile.col_w)
             if 0 <= ahead < pile.n:
                 pile.deposit(np.array([ahead]), np.array([extra]))
+
+    def _blow_leaves(self, dt):
+        """Sonbahar: üfleyici önündeki yapraklardan bazılarını ileri savurur."""
+        rng = self.w.rng
+        if self.load < 15 or rng.random() > 6.0 * dt:
+            return
+        n = int(rng.integers(1, 4))
+        m = min(self.load * 0.3, 12.0 * n)
+        self.load -= m
+        fx = self.x + (FRONT + 4) * self.dir
+        xs = fx + rng.normal(0, 3, n)
+        ys = self.y - rng.uniform(4, 14, n)
+        vx = self.dir * rng.uniform(90, 220, n)
+        vy = -rng.uniform(60, 190, n)
+        self.w.field.spawn_chunks(xs, ys, vx, vy, m / n, self.w.s.max_particles + 200)
 
     def _unload_here(self, pile):
         if self.load <= 0:

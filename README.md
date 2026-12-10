@@ -1,8 +1,8 @@
 # desktop-snow — Falling Snow on Your Linux Desktop (Ubuntu / GNOME)
 
 Interactive falling snow for the Ubuntu and GNOME desktop that piles up on your windows:
-roll snowballs, build snowmen and watch a little snowplow clear the piles. A modern
-xsnow alternative.
+roll snowballs, build snowmen and watch a little snowplow clear the piles, plus autumn
+leaves and spring cherry blossoms. A modern xsnow alternative.
 
 [![Latest release](https://img.shields.io/github/v/release/MehmetOKUYAR/desktop-snow)](https://github.com/MehmetOKUYAR/desktop-snow/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -16,7 +16,7 @@ xsnow alternative.
 **[Download the .deb](https://github.com/MehmetOKUYAR/desktop-snow/releases/latest)**, then:
 
 ```bash
-sudo apt install ./desktop-snow_1.0.1_all.deb && desktop-snow &
+sudo apt install ./desktop-snow_1.1.0_all.deb && desktop-snow &
 ```
 
 If you want snow on your Linux desktop this winter, desktop-snow is a small desktop snow
@@ -42,6 +42,7 @@ winter or holiday desktop decoration, for example an Ubuntu Christmas desktop.
 - **Pause / Resume** from the tray: everything is hidden and frozen (no CPU use) and comes
   back exactly as it was.
 - Snow melts slowly; snowfall pauses over fullscreen windows and while the screen is locked.
+- **Seasons:** winter snow, autumn leaves or spring cherry blossoms, or *Auto* by month.
 - Tray menu (English or Turkish), start at login, single instance, low CPU use.
 
 ## Install on Ubuntu / Debian (.deb)
@@ -50,13 +51,13 @@ Used on **Ubuntu 22.04** (GNOME, Xorg); the package installs and starts on **Ubu
 (use the Xorg session there). It should also work on **Debian** with GNOME on Xorg and on
 **Linux Mint (X11)**, but those are untested.
 
-1. Download `desktop-snow_1.0.1_all.deb` and `SHA256SUMS` from the
+1. Download `desktop-snow_1.1.0_all.deb` and `SHA256SUMS` from the
    [latest release](https://github.com/MehmetOKUYAR/desktop-snow/releases/latest).
 2. Install and start it:
 
 ```bash
 sha256sum -c SHA256SUMS            # optional: verify the download
-sudo apt install ./desktop-snow_1.0.1_all.deb
+sudo apt install ./desktop-snow_1.1.0_all.deb
 desktop-snow &
 ```
 
@@ -88,6 +89,7 @@ in `dist/`).
 | `desktop-snow --pause` | pause: hide everything and stop |
 | `desktop-snow --resume` | resume where it left off |
 | `desktop-snow --toggle` | pause or resume |
+| `desktop-snow --season autumn` | switch season: `winter`, `autumn`, `spring` or `auto` |
 | `desktop-snow --quit` | quit |
 | `desktop-snow --version` | print the version |
 
@@ -98,9 +100,28 @@ Only one instance runs; a second call passes its command to the running one.
 - **Move things:** grab a resting ball, a snowman or the snowplow and drop it elsewhere.
 - **Break up:** double-click a ball or a snowman.
 
+## Seasons (winter snow, autumn leaves, spring cherry blossoms)
+
+Pick a season from the tray menu (*Season*) or with `--season`. The choice is remembered.
+When you switch, the current piles fade out and the new season starts falling. Winter is the
+default.
+
+| Season | What you get |
+|---|---|
+| **Winter** | snow, snowballs, snowmen and the snowplow (everything above) |
+| **Autumn** | red, orange, yellow and brown leaves tumble and sway down and pile up on windows; a fast mouse blows them around; press and drag on leaves to rake a leaf pile, click a pile to scatter it; a green leaf blower clears the piles |
+| **Spring** | a cherry branch hangs from the top-right corner and sways; pink petals drift sideways and leave a thin carpet that slowly fades; shake the mouse near the branch to shake more petals loose |
+| **Auto** | December–February winter, March–May spring, September–November autumn; June–August also uses spring |
+
+Snowmen and leaf piles are saved separately, so switching seasons does not lose them.
+
+![Autumn leaves piling up on windows on the Ubuntu desktop](docs/autumn.gif)
+![Spring cherry blossom branch and falling petals on the Ubuntu desktop](docs/spring.gif)
+
 ## Tray menu
 
-Pause/Resume (hides and freezes everything; kept across restarts), Snowfall (only stops new
+Pause/Resume (hides and freezes everything; kept across restarts), Season (Winter, Autumn,
+Spring, Auto), Snowfall (only stops new
 snow; piles, snowmen and the snowplow stay), Intensity (Low/Medium/High), Snowplow interval
 (1/2/5 min, Off), Come when snow piles up, Snowplow knocks down snowmen, Send the snowplow
 now, Clear snow, Clear snowmen, Start at login, Quit. The menu follows the system language.

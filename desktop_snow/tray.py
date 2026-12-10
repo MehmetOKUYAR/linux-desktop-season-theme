@@ -5,6 +5,7 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk  # noqa: E402
 
 from .i18n import _  # noqa: E402
+from .seasons import CHOICES as SEASONS  # noqa: E402
 from .prefs import INTENSITY_LEVELS, PLOW_INTERVALS, REPO_DIR  # noqa: E402
 
 try:
@@ -46,6 +47,20 @@ class Tray:
         self.pause_item.connect("activate", lambda *_: self.app.command("toggle"))
         menu.append(self.pause_item)
         menu.append(Gtk.SeparatorMenuItem())
+
+        season_item = Gtk.MenuItem(label=_("season"))
+        sub = Gtk.Menu()
+        group = None
+        self.season_items = []
+        for name in SEASONS:
+            it = Gtk.RadioMenuItem.new_with_label_from_widget(group, _(name))
+            group = it
+            it.set_active(prefs.get("season", "winter") == name)
+            it.connect("toggled", self._on_season, name)
+            sub.append(it)
+            self.season_items.append((it, name))
+        season_item.set_submenu(sub)
+        menu.append(season_item)
 
         self.snow_item = Gtk.CheckMenuItem(label=_("snowfall"))
         self.snow_item.set_active(prefs["enabled"])
@@ -114,6 +129,10 @@ class Tray:
         if not self._syncing:
             self.app.set_enabled(item.get_active())
 
+    def _on_season(self, item, name):
+        if item.get_active() and not self._syncing:
+            self.app.set_season(name)
+
     def _on_level(self, item, value):
         if item.get_active() and not self._syncing:
             self.app.set_intensity(value)
@@ -140,6 +159,8 @@ class Tray:
             return
         self._syncing = True
         self.snow_item.set_active(self.app.prefs["enabled"])
+        for it, name in self.season_items:
+            it.set_active(self.app.prefs.get("season", "winter") == name)
         paused = bool(self.app.prefs.get("paused"))
         self.pause_item.set_label(_("resume") if paused else _("pause"))
         self.indicator.set_icon_full(self._icon_path(), _("resume") if paused else _("title"))

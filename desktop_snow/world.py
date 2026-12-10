@@ -3,11 +3,18 @@
 Çizimden ve GTK'dan bağımsızdır; sonraki aşamalardaki kartopu ve kürek
 araçları buraya yeni etkileşim yöntemleri olarak eklenir.
 """
+import math
+
 import numpy as np
 
+from . import branch
 from .bodies import FLOOR, Bodies
 from .flakes import KIND_CHUNK, FlakeField
 from .piles import Pile
+from .seasons import AUTUMN, PARAMS, SPRING, WINTER
+
+LEAF_VARIANTS = 8       # renk × şekil (render ile aynı)
+PETAL_VARIANTS = 6
 
 
 class World:
@@ -17,8 +24,14 @@ class World:
         self.height = height
         self.rng = np.random.default_rng(seed)
         self.field = FlakeField(self.rng)
+        self.season = WINTER
+        self.params = PARAMS[WINTER]
+        self.t = 0.0                    # dal salınımı için geçen süre
+        self.branch_anchor = (width, 0)  # ilkbahar dalının tutunduğu köşe
+        self.branch_gust = 0.0          # imleç esintisinde dal biraz daha sallanır
+        self._gust_prev = None
         self.floor = Pile(0, height, width, settings.column_width,
-                          settings.floor_max_height, is_floor=True)
+                          self.cap(True), is_floor=True)
         self.window_piles = {}          # xid -> Pile
         self.window_rects = {}          # xid -> (x, y, w, h)
         self.order = []                 # görünür pencere yığınları, alttan üste
@@ -45,7 +58,7 @@ class World:
             rect = (info.x, info.y, info.w, info.h)
             pile = self.window_piles.get(xid)
             if pile is None:
-                pile = Pile(info.x, info.y, max(1, info.w), s.column_width, s.window_max_height)
+                pile = Pile(info.x, info.y, max(1, info.w), s.column_width, self.cap(False))
                 pile.shown = info.shown
                 self.window_piles[xid] = pile
                 self.window_rects[xid] = rect
@@ -122,7 +135,7 @@ class World:
         if (fl.x, fl.y, fl.width) == (x, y, width):
             return
         self.dirty_rects.append(fl.bounds())
-        new = Pile(x, y, width, self.s.column_width, self.s.floor_max_height, is_floor=True)
+        new = Pile(x, y, width, self.s.column_width, self.cap(True), is_floor=True)
         # eski yüksekliklerden ekran koordinatına göre örnekle
         xs = new.x + (np.arange(new.n) + 0.5) * new.col_w
         old_xs = fl.x + (np.arange(fl.n) + 0.5) * fl.col_w
@@ -130,6 +143,52 @@ class World:
         new.occluders = fl.occluders
         self.floor = new
         self.layout_changed = True
+
+    # ------------------------------------------------------------------
+    # Mevsim
+    # ------------------------------------------------------------------
+    def cap(self, is_floor: bool) -> float:
+        """Mevsime göre yığın üst sınırı (kış: kullanıcı ayarı)."""
+        base = self.s.floor_max_height if is_floor else self.s.window_max_height
+        cap = self.params.floor_cap if is_floor else self.params.window_cap
+        return base if cap is None else min(base, cap)
+
+    def set_season(self, season: str):
+        """Mevsimi değiştirir: tüm parçalar, yığınlar ve gövdeler temizlenir."""
+        self.season = season
+        self.params = PARAMS[season]
+        f = self.field
+        f.keep(np.zeros(len(f), dtype=bool))
+        f.chunk_term = self.params.chunk_term
+        f.chunk_drag = self.params.chunk_drag
+        f.n_var = {WINTER: 1, AUTUMN: LEAF_VARIANTS, SPRING: PETAL_VARIANTS}[season]
+        for pile in list(self.window_piles.values()) + [self.floor]:
+            pile.clear()
+            pile.max_h = self.cap(pile.is_floor)
+        self.bodies.items = []
+        self.bodies.debris = []
+        self.bodies.held = None
+        self.layout_changed = True
+
+    def branch_box(self, pad=16):
+        """İlkbahar dalının ekrandaki kapsayan kutusu (x, y, w, h)."""
+        l, t, r, b = branch.BOX
+        ax, ay = self.branch_anchor
+        return (int(ax + l - pad), int(ay + t - pad), int(r - l + 2 * pad), int(b - t + 2 * pad))
+
+    def branch_angle(self):
+        return branch.sway_angle(self.t, self.branch_gust)
+
+    def _spawn_petals_from_branch(self, n):
+        if n <= 0:
+            return
+        idx = self.rng.integers(0, len(branch.BLOSSOMS), n)
+        ang = self.branch_angle()
+        pts = [branch.to_screen(self.branch_anchor, ang, branch.BLOSSOMS[i][0], branch.BLOSSOMS[i][1])
+               for i in idx.tolist()]
+        xs = np.array([p[0] for p in pts]) + self.rng.normal(0, 3, n)
+        ys = np.array([p[1] for p in pts]) + self.rng.normal(0, 3, n)
+        self.field.spawn_petals(xs, ys, PETAL_VARIANTS)
 
     def shown_piles(self):
         return self.order + [self.floor]
@@ -176,13 +235,25 @@ class World:
         s = self.s
         f = self.field
 
-        # Yeni taneler
+        self.t += dt
+        p = self.params
+        # Yeni taneler (kışta yaprak/petal yerine kar)
         flakes_now = len(f) - f.count_kind(KIND_CHUNK)
-        self._spawn_acc += s.spawn_rate * dt if self.snowing else 0.0
+        self._spawn_acc += s.spawn_rate * p.spawn_mult * dt if self.snowing else 0.0
         n_new = int(self._spawn_acc)
         self._spawn_acc -= n_new
-        n_new = min(n_new, max(0, s.max_flakes - flakes_now))
-        f.spawn_flakes(n_new, self.width, s)
+        n_new = min(n_new, max(0, int(s.max_flakes * p.max_mult) - flakes_now))
+        if self.season == WINTER:
+            f.spawn_flakes(n_new, self.width, s)
+        elif self.season == AUTUMN:
+            f.spawn_leaves(n_new, self.width, LEAF_VARIANTS)
+        elif n_new > 0:
+            # ilkbahar: bir kısmı daldan, kalanı yukarıdan rüzgârla gelir
+            from_branch = int(self.rng.binomial(n_new, 0.4))
+            self._spawn_petals_from_branch(from_branch)
+            m = n_new - from_branch
+            f.spawn_petals(self.rng.uniform(0, self.width + 120, m),
+                           self.rng.uniform(-30, -6, m), PETAL_VARIANTS)
 
         f.update(dt)
         self._land()
@@ -193,6 +264,8 @@ class World:
             if not keep.all():
                 f.keep(keep)
 
+        if pointer is not None and self.season != WINTER:
+            self._pointer_gust(pointer, dt)
         if pointer is not None and self.bodies.held is None:
             self._pointer_push(pointer, dt)
         self.bodies.update(dt, pointer)
@@ -202,7 +275,8 @@ class World:
         s = self.s
         for pile in self.order + [self.floor]:
             pile.relax(s.slope_limit, iterations=3)
-            pile.melt(dt, s.melt_rate, s.melt_rate_extra)
+            m = self.params.melt_mult
+            pile.melt(dt, s.melt_rate * m, s.melt_rate_extra * min(m, 2.0))
             for ex, ey, m in pile.edge_overflow(s.edge_keep):
                 n = max(1, int(m / 2.5))
                 self.field.spawn_chunks(
@@ -277,6 +351,28 @@ class World:
             pvx = np.clip(vx, -900, 900) * 0.35 + self.rng.normal(0, 50, n)
             pvy = -np.abs(np.clip(vy, -900, 900)) * 0.2 - self.rng.uniform(70, 200, n)
             self.field.spawn_chunks(xs, ys, pvx, pvy, mass / n, s.max_particles)
+
+    def _pointer_gust(self, pointer, dt):
+        """Sonbahar/ilkbahar: hızlı geçen imleç yakındaki yaprak ve petalleri savurur."""
+        px, py = pointer
+        prev = self._gust_prev
+        self._gust_prev = (px, py)
+        self.branch_gust = max(0.0, self.branch_gust - dt * 0.8)
+        if prev is None or dt <= 0:
+            return
+        vx, vy = (px - prev[0]) / dt, (py - prev[1]) / dt
+        speed = math.hypot(vx, vy)
+        if speed < 250:
+            return
+        vx, vy = max(-900.0, min(900.0, vx)), max(-900.0, min(900.0, vy))
+        self.field.gust(px, py, vx, vy, 70.0)
+        if self.season == SPRING:
+            bx, by, bw, bh = self.branch_box(0)
+            if bx <= px < bx + bw and by <= py < by + bh:
+                # dal sallandı: fazladan petal düşer
+                self.branch_gust = min(1.0, self.branch_gust + 0.25)
+                if self.rng.random() < min(1.0, speed / 900.0):
+                    self._spawn_petals_from_branch(int(self.rng.integers(2, 6)))
 
     def hidden_flakes(self, pad: float = 4.0):
         """Şimdiki ve önceki konumu tümüyle bir pencerenin arkasında kalan parçalar."""

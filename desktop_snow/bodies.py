@@ -193,6 +193,8 @@ class Bodies:
     # ------------------------------------------------------------------
     def press(self, px, py, t):
         """Sol tuş basıldı. Bir gövde ya da yığın tutulduysa True."""
+        if self.w.season == "spring":
+            return False        # ilkbaharda top ya da tepe yok
         b = self.body_at(px, py)
         is_new = False
         if b is None:
@@ -229,6 +231,10 @@ class Bodies:
         h = self._hold or {}
         moved = math.hypot(px - h.get("x", px), py - h.get("y", py))
         quick = (t - h.get("t", t)) < CLICK_TIME and moved < CLICK_MOVE
+        if quick and not h.get("new") and self.w.season == "autumn":
+            # sonbahar: yaprak tepesine tek tıklama onu dağıtır
+            self.dissolve(b, burst=True)
+            return
         if quick and not h.get("new"):
             # sadece tıklama: gövde yerinde kalır
             st, surf, off, sup, ox, oy = h["old"]
@@ -243,6 +249,8 @@ class Bodies:
             self.dissolve(b, burst=False)
             return
         vx, vy = self._velocity(t)
+        if self.w.season != "winter":
+            vx = vy = 0.0       # yaprak tepesi fırlatılmaz, bırakıldığı yerden düşer
         if math.hypot(vx, vy) > THROW_SPEED:
             scale = min(1.0, 2200.0 / math.hypot(vx, vy))
             b.vx, b.vy = vx * scale, vy * scale
@@ -448,7 +456,7 @@ class Bodies:
             return
         # İnebileceği yerler: önce top yığınları, sonra yüzeyler; ilk değilen kazanır
         best = None
-        if b.kind == BALL:
+        if b.kind == BALL and self.w.season == "winter":     # yaprak tepeleri üst üste binmez
             for o in self.items:
                 if o is b or o.kind != BALL or o.state != REST or not self.is_shown(o):
                     continue

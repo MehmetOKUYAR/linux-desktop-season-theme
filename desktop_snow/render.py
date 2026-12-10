@@ -4,7 +4,18 @@ import math
 import cairo
 import numpy as np
 
+from . import branch
+
 SPRITE_BINS = 10
+ROT_BINS = 16           # yaprak/petal sprite'larında dönüş adımı
+SQUASH = (1.0, 0.6, 0.25)   # yaprak takla atarken görünen genişlik oranları
+LEAF_COLORS = (
+    ((0.84, 0.20, 0.10), (0.55, 0.10, 0.05)),      # kırmızı
+    ((0.95, 0.50, 0.10), (0.66, 0.30, 0.05)),      # turuncu
+    ((0.96, 0.78, 0.20), (0.70, 0.52, 0.08)),      # sarı
+    ((0.58, 0.34, 0.16), (0.36, 0.20, 0.08)),      # kahverengi
+)
+PETAL_TINTS = ((1.0, 0.70, 0.80), (1.0, 0.82, 0.88), (1.0, 0.93, 0.95))
 
 
 class Renderer:
@@ -13,6 +24,10 @@ class Renderer:
         self.max_r = max_r
         self.sprites = None     # hedef yüzeye benzer (sunucu tarafı) yüzeyler
         self.offsets = None
+        self.season = "winter"
+        self.leaf = None        # sonbahar: [renk*2+şekil][boy][dönüş][basıklık] -> (yüzey, yarı boy)
+        self.petal = None       # ilkbahar: [ton*2+şekil][dönüş]
+        self.branch_surf = None
 
     def _bin_radius(self, i):
         return self.min_r + (self.max_r - self.min_r) * (i + 0.5) / SPRITE_BINS
@@ -63,6 +78,8 @@ class Renderer:
         """mask=True olan parçaları çizer (pencere arkasındakiler atlanır)."""
         if len(field) == 0:
             return
+        if self.season != "winter":
+            return self._draw_items(cr, field, mask)
         xs, ys, rs, als = field.x, field.y, field.r, field.a
         if mask is not None:
             xs, ys, rs, als = xs[mask], ys[mask], rs[mask], als[mask]
@@ -75,6 +92,8 @@ class Renderer:
 
     def draw_pile(self, cr: cairo.Context, pile):
         """Görünür kolon dizilerini dolu bir profil olarak çizer."""
+        if self.season != "winter":
+            return self._draw_textured_pile(cr, pile)
         h = pile.h
         active = pile.visible & (h > 0.25)
         if not active.any():
@@ -103,6 +122,302 @@ class Renderer:
             cr.close_path()
         cr.set_source(grad)
         cr.fill()
+
+
+    # ------------------------------------------------------------------
+    # Sonbahar yaprakları ve ilkbahar petalleri
+    # ------------------------------------------------------------------
+    def ensure_season(self, target: cairo.Surface):
+        """Mevsimin sprite'larını gerektiğinde bir kez üretir."""
+        if self.season == "autumn" and self.leaf is None:
+            self.leaf = [[[[_sprite(target, lambda cr, c=c, sh=sh, sz=sz: _leaf(cr, c, sh, sz),
+                                    11 * sz + 3, rot * 2 * math.pi / ROT_BINS, sq)
+                            for sq in SQUASH]
+                           for rot in range(ROT_BINS)]
+                          for sz in (0.62, 1.0)]
+                         for c in range(len(LEAF_COLORS)) for sh in range(2)]
+        if self.season == "spring" and self.petal is None:
+            self.petal = [[_sprite(target, lambda cr, t=t, sh=sh: _petal(cr, t, sh), 7,
+                                   rot * 2 * math.pi / ROT_BINS, 1.0)
+                           for rot in range(ROT_BINS)]
+                          for t in range(len(PETAL_TINTS)) for sh in range(2)]
+            if self.branch_surf is None:
+                self.branch_surf = _branch_surface(target)
+
+    @staticmethod
+    def _rot_bins(rot):
+        return ((np.mod(rot, 2 * np.pi) / (2 * np.pi)) * ROT_BINS).astype(np.int32) % ROT_BINS
+
+    def _draw_items(self, cr, field, mask):
+        f = field
+        sel = slice(None) if mask is None else mask
+        xs, ys, als = f.x[sel], f.y[sel], f.a[sel]
+        rb = self._rot_bins(f.rot[sel]).tolist()
+        var = f.var[sel].astype(np.int32).tolist()
+        if self.season == "autumn":
+            big = (f.r[sel] >= 4.0).astype(np.int32).tolist()
+            c = np.abs(np.cos(f.phase[sel]))
+            sq = np.where(c > 0.7, 0, np.where(c > 0.35, 1, 2)).tolist()
+            leaf = self.leaf
+            for x, y, a, v, b, r, q in zip(xs.tolist(), ys.tolist(), als.tolist(), var, big, rb, sq):
+                surf, o = leaf[v % 8][b][r][q]
+                cr.set_source_surface(surf, x - o, y - o)
+                cr.paint_with_alpha(a)
+        else:
+            petal = self.petal
+            for x, y, a, v, r in zip(xs.tolist(), ys.tolist(), als.tolist(), var, rb):
+                surf, o = petal[v % 6][r]
+                cr.set_source_surface(surf, x - o, y - o)
+                cr.paint_with_alpha(a)
+
+    def _draw_textured_pile(self, cr, pile):
+        """Yaprak/petal yığını: renkli profil + üstüne sabit desenli sprite serpintisi."""
+        h = pile.h
+        autumn = self.season == "autumn"
+        thr = 1.2 if autumn else 0.5
+        active = pile.visible & (h > thr)
+        if not active.any():
+            return
+        cw, base = pile.col_w, pile.y
+        padded = np.concatenate([[False], active, [False]])
+        edges = np.flatnonzero(padded[1:] != padded[:-1])
+        for s0, e0 in zip(edges[0::2].tolist(), edges[1::2].tolist()):
+            xs = pile.x + (np.arange(s0, e0) + 0.5) * cw
+            ys = base - h[s0:e0] * 0.85
+            x0 = pile.x + s0 * cw
+            x1 = min(pile.x + e0 * cw, pile.x + pile.width)
+            cr.move_to(x0, base)
+            for px, py in zip(xs.tolist(), ys.tolist()):
+                cr.line_to(px, py)
+            cr.line_to(x1, base)
+            cr.close_path()
+        if autumn:
+            g = cairo.LinearGradient(0, base - pile.max_h, 0, base)
+            g.add_color_stop_rgba(0.0, 0.80, 0.42, 0.12, 0.95)
+            g.add_color_stop_rgba(1.0, 0.48, 0.24, 0.08, 0.95)
+        else:
+            g = cairo.LinearGradient(0, base - pile.max_h, 0, base)
+            g.add_color_stop_rgba(0.0, 1.0, 0.80, 0.86, 0.55)
+            g.add_color_stop_rgba(1.0, 0.98, 0.70, 0.80, 0.35)
+        cr.set_source(g)
+        cr.fill()
+        # yalnız kırpma alanına düşen kolonlar için sprite (sabit desen: kolon + yığın tohumu)
+        cx0, _cy0, cx1, _cy1 = cr.clip_extents()
+        lo = max(0, int((cx0 - pile.x) / cw) - 6)
+        hi = min(pile.n, int((cx1 - pile.x) / cw) + 7)
+        if lo >= hi:
+            return
+        step = 2
+        cols = np.arange(lo - lo % step, hi, step)
+        cols = cols[(cols >= 0) & (cols < pile.n)]
+        cols = cols[active[cols]]
+        if len(cols) == 0:
+            return
+        hs = (cols.astype(np.uint64) * np.uint64(2654435761) + np.uint64(pile.seed * 40503)) & np.uint64(0xFFFFFFFF)
+        hs = hs.astype(np.int64)
+        layers = [(1.0, hs)]
+        if autumn:
+            layers.append((0.45, (hs * 7919 + 104729) & 0xFFFFFFFF))
+        for frac, hh in layers:
+            hc = h[cols]
+            keep = hc > (10.0 if frac < 1 else thr)
+            if not keep.any():
+                continue
+            cc, hh2, hc = cols[keep], hh[keep], hc[keep]
+            px = pile.x + (cc + 0.5) * cw + (hh2 >> 14) % 5 - 2
+            py = base - hc * frac + (hh2 >> 9) % 4 - 1 + (2 if autumn else 1)
+            rot = ((hh2 >> 3) % ROT_BINS).tolist()
+            var = (hh2 % 8 if autumn else hh2 % 6).tolist()
+            if autumn:
+                big = ((hh2 >> 7) & 1).tolist()
+                sq = ((hh2 >> 12) % 2).tolist()
+                for x, y, v, b, r, q in zip(px.tolist(), py.tolist(), var, big, rot, sq):
+                    surf, o = self.leaf[v][b][r][q]
+                    cr.set_source_surface(surf, x - o, y - o)
+                    cr.paint()
+            else:
+                for x, y, v, r in zip(px.tolist(), py.tolist(), var, rot):
+                    surf, o = self.petal[v][r]
+                    cr.set_source_surface(surf, x - o, y - o)
+                    cr.paint_with_alpha(0.95)
+
+    def draw_heap(self, cr, body, resting: bool):
+        """Sonbaharda kartopunun karşılığı: yaprak tepesi (yuvarlanmaz)."""
+        x, y, r = body.x, body.y, body.r
+        if resting:
+            _contact_shadow(cr, x, y, r)
+        hgt = r * 1.25
+        cr.save()
+        cr.translate(x, y)
+        cr.scale(r, hgt)
+        cr.arc(0, 0, 1.0, math.pi, 2 * math.pi)
+        cr.close_path()
+        cr.restore()
+        g = cairo.LinearGradient(0, y - hgt, 0, y)
+        g.add_color_stop_rgb(0.0, 0.82, 0.44, 0.12)
+        g.add_color_stop_rgb(1.0, 0.46, 0.22, 0.07)
+        cr.set_source(g)
+        cr.fill()
+        rnd = np.random.default_rng(body.id * 7 + 3)
+        n = int(8 + r * 1.1)
+        t = rnd.uniform(-0.92, 0.92, n)
+        hf = rnd.random(n) ** 0.7 * np.sqrt(1 - t * t)
+        order = np.argsort(-hf)             # aşağıdakiler en son (önde) çizilir
+        for k in order.tolist():
+            px = x + t[k] * r
+            py = y - hf[k] * hgt + 3
+            surf, o = self.leaf[int(rnd.integers(0, 8))][1][int(rnd.integers(0, ROT_BINS))][int(rnd.integers(0, 2))]
+            cr.set_source_surface(surf, px - o, py - o)
+            cr.paint()
+
+    def draw_branch(self, cr, anchor, angle):
+        """İlkbahar dalı: önceden çizilmiş yüzey hafif açıyla döndürülür."""
+        if self.branch_surf is None:
+            return
+        l, t, _r, _b = branch.BOX
+        cr.save()
+        cr.translate(*anchor)
+        cr.rotate(angle)
+        cr.set_source_surface(self.branch_surf, l, t)
+        cr.paint()
+        cr.restore()
+
+
+def _sprite(target, draw, half, rot, squash):
+    """Küçük sprite yüzeyi: merkezde döndürülmüş ve basıklaştırılmış şekil."""
+    size = int(math.ceil(half * 2)) + 2
+    c = size / 2.0
+    surf = target.create_similar(cairo.CONTENT_COLOR_ALPHA, size, size)
+    cr = cairo.Context(surf)
+    cr.translate(c, c)
+    cr.rotate(rot)
+    cr.scale(squash, 1.0)
+    draw(cr)
+    return surf, c
+
+
+def _leaf(cr, color_idx, shape, size):
+    """Akçaağaç (shape 0) ya da oval (shape 1) yaprak; damarlı."""
+    fill, dark = LEAF_COLORS[color_idx]
+    L = 10.0 * size
+    if shape == 0:
+        pts = []
+        for k in range(10):
+            ang = -math.pi / 2 + k * math.pi / 5
+            rad = L if k % 2 == 0 else L * 0.45
+            if k in (4, 6):         # alt loblar daha kısa
+                rad *= 0.75
+            pts.append((math.cos(ang) * rad, math.sin(ang) * rad))
+        cr.move_to(*pts[0])
+        for p in pts[1:]:
+            cr.line_to(*p)
+        cr.close_path()
+    else:
+        cr.move_to(0, -L)
+        cr.curve_to(L * 0.6, -L * 0.5, L * 0.55, L * 0.5, 0, L * 0.85)
+        cr.curve_to(-L * 0.55, L * 0.5, -L * 0.6, -L * 0.5, 0, -L)
+        cr.close_path()
+    g = cairo.RadialGradient(-L * 0.2, -L * 0.25, 0, 0, 0, L)
+    g.add_color_stop_rgb(0, min(1, fill[0] + 0.08), min(1, fill[1] + 0.08), min(1, fill[2] + 0.05))
+    g.add_color_stop_rgb(1, *fill)
+    cr.set_source(g)
+    cr.fill_preserve()
+    cr.set_source_rgba(*dark, 0.7)
+    cr.set_line_width(max(0.6, size * 0.7))
+    cr.stroke()
+    # damarlar ve sap
+    cr.set_source_rgba(*dark, 0.85)
+    cr.set_line_width(max(0.5, size * 0.6))
+    if shape == 0:
+        for k in (0, 2, 8):
+            ang = -math.pi / 2 + k * math.pi / 5
+            cr.move_to(0, L * 0.15)
+            cr.line_to(math.cos(ang) * L * 0.8, math.sin(ang) * L * 0.8)
+        cr.move_to(0, L * 0.15)
+        cr.line_to(0, L * 0.95)
+    else:
+        cr.move_to(0, -L * 0.85)
+        cr.line_to(0, L * 1.05)
+        for f in (-0.4, 0.0, 0.35):
+            cr.move_to(0, L * f)
+            cr.line_to(L * 0.35, L * (f - 0.25))
+            cr.move_to(0, L * f)
+            cr.line_to(-L * 0.35, L * (f - 0.25))
+    cr.stroke()
+
+
+def _petal(cr, tint, shape):
+    """Tek kiraz petali (shape 0) ya da beş yapraklı minik çiçek (shape 1)."""
+    col = PETAL_TINTS[tint]
+    if shape == 0:
+        cr.move_to(0, -4.8)
+        cr.curve_to(3.2, -3.0, 2.8, 2.6, 0.6, 4.4)
+        cr.line_to(0, 3.6)
+        cr.line_to(-0.6, 4.4)
+        cr.curve_to(-2.8, 2.6, -3.2, -3.0, 0, -4.8)
+        cr.close_path()
+        cr.set_source_rgb(*col)
+        cr.fill_preserve()
+        cr.set_source_rgba(0.88, 0.45, 0.58, 0.55)
+        cr.set_line_width(0.6)
+        cr.stroke()
+    else:
+        _flower(cr, 0, 0, 5.2, col, 0.0)
+
+
+def _flower(cr, x, y, r, col, rot):
+    """Beş yapraklı kiraz çiçeği."""
+    for k in range(5):
+        a = rot + k * 2 * math.pi / 5
+        cr.save()
+        cr.translate(x + math.cos(a) * r * 0.48, y + math.sin(a) * r * 0.48)
+        cr.rotate(a)
+        cr.scale(1.0, 0.78)
+        cr.arc(0, 0, r * 0.52, 0, 2 * math.pi)
+        cr.restore()
+        cr.set_source_rgb(*col)
+        cr.fill_preserve()
+        cr.set_source_rgba(0.90, 0.50, 0.62, 0.5)
+        cr.set_line_width(max(0.5, r * 0.08))
+        cr.stroke()
+    cr.arc(x, y, r * 0.22, 0, 2 * math.pi)
+    cr.set_source_rgb(0.92, 0.42, 0.52)
+    cr.fill()
+    for k in range(5):
+        a = rot + 0.6 + k * 2 * math.pi / 5
+        cr.arc(x + math.cos(a) * r * 0.3, y + math.sin(a) * r * 0.3, max(0.5, r * 0.07), 0, 2 * math.pi)
+        cr.set_source_rgb(0.98, 0.85, 0.30)
+        cr.fill()
+
+
+def _branch_surface(target):
+    """Kiraz dalını (dallar + çiçek kümeleri) bir kez çizer."""
+    l, t, r, b = branch.BOX
+    surf = target.create_similar(cairo.CONTENT_COLOR_ALPHA, int(r - l), int(b - t))
+    cr = cairo.Context(surf)
+    cr.translate(-l, -t)
+    cr.set_line_cap(cairo.LINE_CAP_ROUND)
+    for p0, p1, p2, p3, w0, w1 in branch.LIMBS:
+        steps = 14
+        prev = p0
+        for i in range(1, steps + 1):
+            tt = i / steps
+            pt = branch._bezier(p0, p1, p2, p3, tt)
+            w = w0 + (w1 - w0) * tt
+            cr.set_source_rgb(0.30, 0.18, 0.12)
+            cr.set_line_width(w + 1.2)
+            cr.move_to(*prev)
+            cr.line_to(*pt)
+            cr.stroke()
+            cr.set_source_rgb(0.45, 0.29, 0.20)
+            cr.set_line_width(w * 0.55)
+            cr.move_to(prev[0], prev[1] - w * 0.15)
+            cr.line_to(pt[0], pt[1] - w * 0.15)
+            cr.stroke()
+            prev = pt
+    for x, y, rr, tint, rot in branch.BLOSSOMS:
+        _flower(cr, x, y, rr, PETAL_TINTS[tint], rot)
+    return surf
 
 
 # ----------------------------------------------------------------------
@@ -284,6 +599,8 @@ def draw_snowman(cr, body, resting: bool):
 # ----------------------------------------------------------------------
 YELLOW = (1.0, 0.78, 0.14)
 YELLOW_DARK = (0.88, 0.62, 0.06)
+GREEN = (0.40, 0.70, 0.28)
+GREEN_DARK = (0.24, 0.50, 0.17)
 
 
 def _rounded(cr, x, y, w, h, r):
@@ -296,10 +613,15 @@ def _rounded(cr, x, y, w, h, r):
     cr.close_path()
 
 
-def draw_plow(cr, plow):
-    """~70×40 px sevimli sarı kar küreme aracı; alt orta (plow.x, plow.y), sağa bakar."""
+def draw_plow(cr, plow, renderer=None):
+    """~70×40 px sevimli sarı kar küreme aracı; alt orta (plow.x, plow.y), sağa bakar.
+
+    Sonbaharda yeşil yaprak üfleyici olarak çizilir.
+    """
     if plow.alpha <= 0:
         return
+    autumn = plow.w.season == "autumn" and renderer is not None and renderer.leaf is not None
+    main, main_dark = (GREEN, GREEN_DARK) if autumn else (YELLOW, YELLOW_DARK)
     cr.push_group()
     # egzoz dumanı (dünya koordinatında)
     for px, py, age, size in plow.puffs:
@@ -317,8 +639,19 @@ def draw_plow(cr, plow):
         cr.translate(0, 20)
     cr.scale(plow.dir, 1.0)
 
-    # bıçak önündeki kar topağı
-    if plow.load > 1:
+    # bıçak önündeki kar topağı (sonbaharda yaprak kümesi)
+    if plow.load > 1 and autumn:
+        hr = min(15.0, 3.0 + math.sqrt(plow.load) * 0.32)
+        n = int(3 + hr * 0.8)
+        for k in range(n):
+            a = (k * 2.39996) % (2 * math.pi)
+            d = hr * math.sqrt((k + 0.5) / n)
+            lx = 38 + hr * 0.5 + math.cos(a) * d * 1.2
+            ly = -hr * 0.55 + math.sin(a) * d * 0.7
+            surf, o = renderer.leaf[(k * 3) % 8][1][(k * 5) % ROT_BINS][k % 2]
+            cr.set_source_surface(surf, lx - o, ly - o)
+            cr.paint()
+    elif plow.load > 1:
         hr = min(15.0, 3.0 + math.sqrt(plow.load) * 0.32)
         g = cairo.RadialGradient(40 + hr * 0.3, -hr * 0.9, 1, 38 + hr * 0.5, -hr * 0.5, hr * 1.4)
         g.add_color_stop_rgb(0, 1, 1, 1)
@@ -353,8 +686,8 @@ def draw_plow(cr, plow):
 
     # gövde
     g = cairo.LinearGradient(0, -25, 0, -12)
-    g.add_color_stop_rgb(0, *YELLOW)
-    g.add_color_stop_rgb(1, *YELLOW_DARK)
+    g.add_color_stop_rgb(0, *main)
+    g.add_color_stop_rgb(1, *main_dark)
     _rounded(cr, -27, -25, 46, 13, 3.5)
     cr.set_source(g)
     cr.fill()
@@ -365,8 +698,8 @@ def draw_plow(cr, plow):
 
     # kabin
     g = cairo.LinearGradient(0, -39, 0, -25)
-    g.add_color_stop_rgb(0, *YELLOW)
-    g.add_color_stop_rgb(1, *YELLOW_DARK)
+    g.add_color_stop_rgb(0, *main)
+    g.add_color_stop_rgb(1, *main_dark)
     _rounded(cr, -24, -39, 22, 15, 3.5)
     cr.set_source(g)
     cr.fill()
@@ -397,22 +730,23 @@ def draw_plow(cr, plow):
     cr.move_to(17, -10)
     cr.line_to(26, -6)
     cr.stroke()
-    # bıçak: içbükey levha
-    cr.move_to(25, -1)
-    cr.curve_to(30, -6, 30, -17, 26, -23)
-    cr.line_to(31, -24)
-    cr.curve_to(35, -17, 35, -6, 34, 0)
-    cr.close_path()
-    gb = cairo.LinearGradient(25, 0, 35, 0)
-    gb.add_color_stop_rgb(0, 0.95, 0.50, 0.10)
-    gb.add_color_stop_rgb(1, 0.80, 0.34, 0.05)
-    cr.set_source(gb)
-    cr.fill()
-    cr.move_to(34, 0)
-    cr.line_to(25, -1)
-    cr.set_source_rgb(0.75, 0.77, 0.80)
-    cr.set_line_width(1.4)
-    cr.stroke()
+    if autumn:
+        # üfleyici ağzı: öne açılan gri huni
+        cr.move_to(24, -19)
+        cr.line_to(35, -24)
+        cr.line_to(35, -1)
+        cr.line_to(24, -6)
+        cr.close_path()
+        gb = cairo.LinearGradient(24, 0, 35, 0)
+        gb.add_color_stop_rgb(0, 0.55, 0.57, 0.62)
+        gb.add_color_stop_rgb(1, 0.38, 0.40, 0.45)
+        cr.set_source(gb)
+        cr.fill()
+        cr.rectangle(33.5, -24, 2, 23)
+        cr.set_source_rgb(0.25, 0.26, 0.30)
+        cr.fill()
+    else:
+        _draw_blade(cr)
 
     # tepe lambası
     lit = plow.lamp_on()
@@ -432,6 +766,25 @@ def draw_plow(cr, plow):
     cr.restore()
     cr.pop_group_to_source()
     cr.paint_with_alpha(plow.alpha)
+
+
+def _draw_blade(cr):
+    """Kar küreme bıçağı: içbükey levha."""
+    cr.move_to(25, -1)
+    cr.curve_to(30, -6, 30, -17, 26, -23)
+    cr.line_to(31, -24)
+    cr.curve_to(35, -17, 35, -6, 34, 0)
+    cr.close_path()
+    gb = cairo.LinearGradient(25, 0, 35, 0)
+    gb.add_color_stop_rgb(0, 0.95, 0.50, 0.10)
+    gb.add_color_stop_rgb(1, 0.80, 0.34, 0.05)
+    cr.set_source(gb)
+    cr.fill()
+    cr.move_to(34, 0)
+    cr.line_to(25, -1)
+    cr.set_source_rgb(0.75, 0.77, 0.80)
+    cr.set_line_width(1.4)
+    cr.stroke()
 
 
 def draw_debris(cr, p):

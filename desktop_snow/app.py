@@ -15,6 +15,7 @@ from gi.repository import Gdk, Gio, GLib, Gtk  # noqa: E402
 from . import __version__  # noqa: E402
 from . import prefs as prefs_mod  # noqa: E402
 from . import single  # noqa: E402
+from . import seasons  # noqa: E402
 from . import state  # noqa: E402
 from .plow import heavy_target, new_plow  # noqa: E402
 from .tray import Tray  # noqa: E402
@@ -32,6 +33,7 @@ INPUT_STEP = 6      # tıklama bölgesi yüksekliği bu adıma yuvarlanır (px)
 SAVE_DELAY = 3.0    # değişiklikten sonra kaydetme gecikmesi (s)
 PASSIVE_MS = 16         # boş masaüstünde basılıyken yoklama aralığı (~60 Hz)
 HEAVY_COOLDOWN = 30.0   # çok kar tetiği için son ziyaretten sonra bekleme (s)
+SEASON_FADE = 2.5       # mevsim değişince eskisinin solma süresi (s)
 
 
 class ScreenLockWatch:
@@ -80,6 +82,9 @@ class SnowApp:
         seat = Gdk.Display.get_default().get_default_seat()
         self.pointer_dev = seat.get_pointer() if seat else None
         self._raise_counter = 0
+        self._fade = None               # mevsim geçişi: {"to": mevsim, "t": geçen süre}
+        self._season_check = 0.0
+        self._frame = 0
         self._input_rects = None
         self._last_input = 0.0
         self._save_due = None
@@ -102,7 +107,8 @@ class SnowApp:
         self.overlay.show_all()
         self.overlay.make_click_through()
         self._poll_windows(force=True)     # duraklatılmış açılsa da zemin ve pencereler kurulur
-        self.world.bodies.load_state(state.load())
+        self._set_world_season(seasons.resolve(self.prefs.get("season", seasons.WINTER)))
+        self.world.bodies.load_state(state.load(season=self.world.season))
         prefs_mod.write_app_entry()
         prefs_mod.write_autostart(bool(self.prefs["autostart"]))
         self.world.plow_smash = bool(self.prefs.get("plow_smash", True))
@@ -119,7 +125,7 @@ class SnowApp:
         Gtk.main()
 
     def _quit(self, *_a):
-        state.save(self.world.bodies.to_state())
+        state.save(self.world.bodies.to_state(), season=self.world.season)
         if self.instance is not None:
             self.instance.close()
         Gtk.main_quit()
@@ -178,6 +184,13 @@ class SnowApp:
         if not self.paused:
             wa = self._workarea()
             self._wa = (wa.x, wa.y, wa.width, wa.height)
+            anchor = (wa.x + wa.width, wa.y)
+            if anchor != self.world.branch_anchor:
+                self.world.branch_anchor = anchor     # ilkbahar dalı sağ üst köşede
+                self.world.layout_changed = True
+            if self.prefs.get("season") == seasons.AUTO and time.monotonic() >= self._season_check:
+                self._season_check = time.monotonic() + 600
+                self._request_season(seasons.resolve(seasons.AUTO))
             # zemin sol dock şeridinin üstüne taşmasın
             self.world.set_floor_area(wa.x, wa.y + wa.height, wa.width)
             self.world.sync_windows(infos, wa.y)
@@ -208,10 +221,58 @@ class SnowApp:
             self.clear_snow()
         elif cmd == "clear-snowmen":
             self.clear_snowmen()
+        elif cmd.startswith("season:"):
+            self.set_season(cmd.split(":", 1)[1])
         elif cmd == "quit":
             self._quit()
         if self.tray is not None:
             self.tray.sync()
+
+    # ------------------------------------------------------------------
+    # Mevsim
+    # ------------------------------------------------------------------
+    def set_season(self, choice: str):
+        """Tepsi/komut satırı seçimi: winter | autumn | spring | auto (ayarlara yazılır)."""
+        if choice not in seasons.CHOICES:
+            return
+        self.prefs["season"] = choice
+        prefs_mod.save(self.prefs)
+        self._season_check = 0.0
+        self._request_season(seasons.resolve(choice))
+        if self.tray is not None:
+            self.tray.sync()
+
+    def _request_season(self, target):
+        if self._fade is not None:
+            self._fade["to"] = target
+            return
+        if target == self.world.season:
+            return
+        if self.paused:
+            self._switch_season(target)
+            return
+        # önce eski mevsim solar, sonra yenisi yağmaya başlar
+        self._fade = {"to": target, "t": 0.0}
+        self.world.snowing = False
+
+    def _set_world_season(self, season):
+        self.world.set_season(season)
+        self.renderer.season = season
+
+    def _switch_season(self, target):
+        world = self.world
+        if world.bodies.held is not None:
+            world.bodies.release(world.bodies.held.x, world.bodies.held.y, time.monotonic())
+        state.save(world.bodies.to_state(), season=world.season)
+        self.plow = None
+        self._set_world_season(target)
+        world.bodies.load_state(state.load(season=target))
+        world.snowing = bool(self.prefs["enabled"])
+        self._fade = None
+        self._full_redraw = True
+        self._input_rects = None
+        self._reset_plow_timer()
+        self._update_input_region(force=True)
 
     def set_enabled(self, on: bool):
         """Yalnız yeni kar yağışını açar/kapatır; yığınlar ve araç sürer."""
@@ -224,7 +285,7 @@ class SnowApp:
         if bool(on) == bool(self.prefs.get("paused")):
             return
         if on:
-            state.save(self.world.bodies.to_state())
+            state.save(self.world.bodies.to_state(), season=self.world.season)
         self.prefs["paused"] = bool(on)
         prefs_mod.save(self.prefs)
         self._update_pause()
@@ -283,7 +344,8 @@ class SnowApp:
         self._plow_due = time.monotonic() + minutes * 60 if minutes > 0 else None
 
     def send_plow(self, key=None):
-        if self.plow is not None or self.paused:
+        if self.plow is not None or self.paused or self._fade is not None or \
+                self.world.season == seasons.SPRING:
             return
         self.plow = new_plow(self.world, self.world.rng, key)
         self._last_plow = time.monotonic()
@@ -345,7 +407,7 @@ class SnowApp:
             self._touch()
         if self._save_due is not None and time.monotonic() >= self._save_due and bodies.held is None:
             self._save_due = None
-            state.save(bodies.to_state())
+            state.save(bodies.to_state(), season=self.world.season)
 
     def _update_input_region(self, force=False):
         """Tıklama yakalanan bölge = görünür yığınlar + gövdeler (değişince, ≤4 Hz)."""
@@ -358,7 +420,8 @@ class SnowApp:
         self._last_input = now
         sw, sh = self.overlay.screen_w, self.overlay.screen_h
         region = cairo.Region()
-        for pile in world.shown_piles():
+        # ilkbaharda tıklama yakalanmaz (petaller yalnız imleçle savrulur)
+        for pile in ([] if world.season == seasons.SPRING else world.shown_piles()):
             h = np.where(pile.visible, pile.h, 0.0)
             n = len(h)
             pad = (-n) % INPUT_CHUNK
@@ -457,6 +520,15 @@ class SnowApp:
         pointer = (st[0], st[1]) if st else None
         self._watch_button(st)
         self.world.step(dt, pointer)
+        self._frame += 1
+        if self._fade is not None:
+            self._fade["t"] += dt
+            if self._fade["t"] >= SEASON_FADE:
+                self._switch_season(self._fade["to"])
+            else:
+                self._full_redraw = True
+        if self.world.season == seasons.SPRING and self._frame % 2 == 0:
+            self.world.dirty_rects.append(self.world.branch_box())     # dal salınımı
         plow = self.plow
         if plow is not None:
             plow.update(dt, pointer if plow.grab is not None else None)
@@ -469,7 +541,7 @@ class SnowApp:
                 self.plow = None
                 self._last_plow_end = time.monotonic()
                 self._reset_plow_timer()    # aralık ziyaret bitince başlar
-        self._hidden = self.world.hidden_flakes()
+        self._hidden = self.world.hidden_flakes(max(4.0, self.world.params.half))
         self._queue_dirty()
         return True
 
@@ -488,7 +560,7 @@ class SnowApp:
         cols = (w.screen_w + TILE - 1) // TILE
         rows = (w.screen_h + TILE - 1) // TILE
         if len(f):
-            pad = 6
+            pad = max(6, int(self.world.params.half) + 2)
             # her parçanın önceki ve şimdiki konumunu kapsayan kutu en çok 2x2 karo tutar
             tx0 = np.clip(((np.minimum(f.x, f.prev_x) - pad) // TILE).astype(np.int64), 0, cols - 1)
             tx1 = np.clip(((np.maximum(f.x, f.prev_x) + pad) // TILE).astype(np.int64), 0, cols - 1)
@@ -525,11 +597,24 @@ class SnowApp:
 
     def _on_draw(self, cr: cairo.Context):
         self.renderer.ensure_sprites(cr.get_target())
+        self.renderer.ensure_season(cr.get_target())
         cr.set_operator(cairo.OPERATOR_SOURCE)
         cr.set_source_rgba(0, 0, 0, 0)
         cr.paint()
         if self.paused:
             return False
+        fade = self._fade
+        if fade is not None:
+            # mevsim geçişi: eski mevsimin her şeyi birlikte solar
+            cr.push_group()
+            self._draw_scene(cr)
+            cr.pop_group_to_source()
+            cr.paint_with_alpha(max(0.0, 1.0 - fade["t"] / SEASON_FADE))
+            return False
+        self._draw_scene(cr)
+        return False
+
+    def _draw_scene(self, cr: cairo.Context):
         cr.set_operator(cairo.OPERATOR_OVER)
         x0, y0, x1, y1 = cr.clip_extents()
         world = self.world
@@ -541,6 +626,13 @@ class SnowApp:
                 # yığın yalnız kendisinden üstteki pencerelerin arkasında kalır
                 self.renderer.clip_outside(cr, pile.occluders, sw, sh)
                 self.renderer.draw_pile(cr, pile)
+                cr.restore()
+        if world.season == seasons.SPRING:
+            bx, by, bw, bh = world.branch_box()
+            if bx < x1 and bx + bw > x0 and by < y1 and by + bh > y0:
+                cr.save()
+                self.renderer.clip_outside(cr, world.window_rects_shown, sw, sh)
+                self.renderer.draw_branch(cr, world.branch_anchor, world.branch_angle())
                 cr.restore()
         bodies = world.bodies
         moving = []
@@ -565,27 +657,27 @@ class SnowApp:
             cr.save()
             if pile is not None:
                 self.renderer.clip_outside(cr, pile.occluders, sw, sh)
-            render.draw_plow(cr, plow)
+            render.draw_plow(cr, plow, self.renderer)
             cr.restore()
         # düşen taneler ve parçacıklar bütün pencerelerin arkasından geçer
         cr.save()
         self.renderer.clip_outside(cr, world.window_rects_shown, sw, sh)
-        self.renderer.draw_flakes(cr, world.field, ~world.hidden_flakes(0.0))
+        self.renderer.draw_flakes(cr, world.field, ~world.hidden_flakes(world.params.half))
         cr.restore()
         # tutulan ya da uçan gövdeler ve saçılan süsler en önde
         for b in moving:
             self._draw_body(cr, b, False)
         for p in bodies.debris:
             render.draw_debris(cr, p)
-        return False
 
-    @staticmethod
-    def _draw_body(cr, b, resting):
+    def _draw_body(self, cr, b, resting):
         dx = b.shake_dx()
         if dx:
             cr.save()
             cr.translate(dx, 0)
-        if b.kind == BALL:
+        if b.kind == BALL and self.world.season == seasons.AUTUMN:
+            self.renderer.draw_heap(cr, b, resting)
+        elif b.kind == BALL:
             render.draw_ball(cr, b, resting)
         else:
             render.draw_snowman(cr, b, resting)
@@ -605,6 +697,8 @@ def parse_args(argv=None):
     p.add_argument("--max-ground-pile", type=float, default=70.0,
                    help="max snow height at the screen bottom in px (default 70)")
     p.add_argument("--plow", action="store_true", help="send the snowplow now")
+    p.add_argument("--season", choices=seasons.CHOICES,
+                   help="winter (snow), autumn (leaves), spring (cherry blossoms) or auto (by month)")
     p.add_argument("--pause", action="store_true", help="pause: hide everything and stop (CPU ~0)")
     p.add_argument("--resume", action="store_true", help="resume after --pause")
     p.add_argument("--toggle", action="store_true", help="toggle pause/resume")
@@ -624,6 +718,8 @@ def main(argv=None):
     args = parse_args(argv)
     commands = [c for c, on in (("plow", args.plow), ("pause", args.pause), ("resume", args.resume),
                                  ("toggle", args.toggle), ("quit", args.quit)) if on]
+    if args.season:
+        commands.insert(0, "season:" + args.season)
     instance = single.Instance()
     if not instance.acquire():
         # zaten çalışıyor: komutu ilettikten sonra çık
@@ -648,5 +744,8 @@ def main(argv=None):
             GLib.timeout_add(1500, lambda: (app.command("plow"), False)[1])
         elif cmd in ("toggle", "pause", "resume"):
             app.command(cmd)
+        elif cmd.startswith("season:"):
+            app.prefs["season"] = cmd.split(":", 1)[1]
+            prefs_mod.save(app.prefs)
     app.run()
     return 0
