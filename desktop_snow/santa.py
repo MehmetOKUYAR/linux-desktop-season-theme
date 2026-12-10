@@ -15,8 +15,8 @@ FRAMES = 4              # dörtnala döngüsü: iki ana poz + iki ara geçiş
 GALLOP_HZ = 2.6         # saniyedeki adım döngüsü
 WAVE_TIME = 1.6         # tıklanınca el sallama süresi (s)
 SPARKLE_LIFE = 1.1      # parıltının sönme süresi (s)
-CONFETTI_LIFE = 2.6
-TEXT_LIFE = 2.6
+CONFETTI_LIFE = 1.8
+TEXT_LIFE = 2.0
 
 CONFETTI_COLORS = ((0.95, 0.25, 0.30), (0.25, 0.65, 0.95), (0.98, 0.80, 0.20),
                    (0.35, 0.80, 0.40), (0.85, 0.40, 0.90), (1.0, 1.0, 1.0))
@@ -120,10 +120,11 @@ class Effects:
         self.texts = []         # [metin, x, y, yaş]
         self.boxes = []         # önceki karedeki kirli kutular
 
-    def burst(self, x, y, n=90):
+    def burst(self, x, y, n=30):
+        """Küçük kutuya göre konfeti: ~30 parça, 40–60 px yayılır."""
         rng = self.rng
-        ang = rng.uniform(-math.pi * 0.95, -math.pi * 0.05, n)
-        sp = rng.uniform(120, 420, n)
+        ang = rng.uniform(-math.pi * 0.97, -math.pi * 0.03, n)
+        sp = rng.uniform(70, 150, n)
         new = np.stack([np.full(n, x) + rng.normal(0, 4, n), np.full(n, y) + rng.normal(0, 4, n),
                         np.cos(ang) * sp, np.sin(ang) * sp, rng.uniform(0, 6.28, n),
                         rng.normal(0, 10, n), rng.integers(0, len(CONFETTI_COLORS), n).astype(float),
@@ -142,9 +143,10 @@ class Effects:
         self.boxes = []
         c = self.confetti
         if c is not None:
-            c[3] += 260 * dt                        # yerçekimi
-            c[2] *= (1 - min(1.0, 1.6 * dt))        # hava sürtünmesi
-            c[3] = np.minimum(c[3], 160)
+            c[3] += 150 * dt                        # yerçekimi
+            drag = 1 - min(1.0, 2.6 * dt)           # hava sürtünmesi
+            c[2] *= drag
+            c[3] = np.minimum(c[3] * drag, 55)
             c[0] += c[2] * dt
             c[1] += c[3] * dt + np.sin(c[4]) * 20 * dt
             c[4] += c[5] * dt
@@ -153,14 +155,14 @@ class Effects:
             self.confetti = c[:, keep] if keep.any() else None
             if self.confetti is not None:
                 c = self.confetti
-                self.boxes.append((int(c[0].min() - 8), int(c[1].min() - 8),
-                                   int(c[0].max() - c[0].min() + 16), int(c[1].max() - c[1].min() + 16)))
+                self.boxes.append((int(c[0].min() - 4), int(c[1].min() - 4),
+                                   int(c[0].max() - c[0].min() + 8), int(c[1].max() - c[1].min() + 8)))
         for t in self.texts:
             t[3] += dt
-            t[2] -= 22 * dt
+            t[2] -= 10 * dt
         self.texts = [t for t in self.texts if t[3] < TEXT_LIFE]
         for msg, x, y, _age in self.texts:
-            self.boxes.append((int(x - 170), int(y - 34), 340, 52))
+            self.boxes.append((int(x - 90), int(y - 20), 180, 28))
         dirty.extend(self.boxes)
 
     def draw(self, cr):
@@ -172,23 +174,22 @@ class Effects:
                 cr.save()
                 cr.translate(x, y)
                 cr.rotate(rot)
-                cr.rectangle(-3, -1.6, 6, 3.2)
+                cr.rectangle(-1.3, -0.8, 2.6, 1.6)
                 cr.set_source_rgba(*CONFETTI_COLORS[int(col)], a)
                 cr.fill()
                 cr.restore()
         for msg, x, y, age in self.texts:
-            a = min(1.0, age / 0.3, (TEXT_LIFE - age) / 0.6)
+            a = max(0.0, min(1.0, age / 0.2, (TEXT_LIFE - age) / 0.6))
             cr.select_font_face("Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
-            cr.set_font_size(26)
+            cr.set_font_size(15)
             ext = cr.text_extents(msg)
             tx, ty = x - ext.width / 2 - ext.x_bearing, y
+            cr.move_to(tx + 1, ty + 1)                  # ince koyu gölge
+            cr.set_source_rgba(0.12, 0.04, 0.06, 0.7 * a)
+            cr.show_text(msg)
             cr.move_to(tx, ty)
-            cr.text_path(msg)
-            cr.set_source_rgba(0.55, 0.05, 0.10, 0.85 * a)
-            cr.set_line_width(4)
-            cr.stroke_preserve()
-            cr.set_source_rgba(1.0, 0.97, 0.85, a)
-            cr.fill()
+            cr.set_source_rgba(1.0, 0.97, 0.88, a)
+            cr.show_text(msg)
 
 
 
@@ -477,10 +478,15 @@ def _drop_shadow(surf, dx=1, dy=2, strength=0.28):
     surf.mark_dirty()
 
 
-def _render(w, h, draw):
+def _render(w, h, draw, flip=False):
+    """Kareyi çizer; gerekirse aynalar, gölgeyi aynalamadan SONRA ekler (ışık hep sol üstten)."""
     surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h)
     cr = cairo.Context(surf)
     draw(cr)
+    if flip:
+        a = _view(surf)
+        a[:] = a[:, ::-1].copy()
+        surf.mark_dirty()
     _drop_shadow(surf)
     return surf
 
@@ -501,7 +507,8 @@ class SleighArt:
                 def draw(cr, f=f, wave=wave):
                     cr.translate(SPR_OX, SPR_OY)
                     _team(cr, f, (f / FRAMES * 2) % 1.0 if wave else None)
-                self.frames[(wave, f)] = _render(SPR_W, SPR_H, draw)
+                for d in (1, -1):       # iki yön ayrı hazır kare (gölge her ikisinde sağ-aşağı)
+                    self.frames[(d, wave, f)] = _render(SPR_W, SPR_H, draw, flip=d < 0)
         s = 8
         self.spark = cairo.ImageSurface(cairo.FORMAT_ARGB32, s, s)
         cr = cairo.Context(self.spark)
@@ -524,12 +531,12 @@ class SleighArt:
             cr.restore()
         if sl.t >= sl.duration:
             return
-        surf = self.frames[(sl.wave_t > 0, sl.frame())]
+        surf = self.frames[(sl.dir, sl.wave_t > 0, sl.frame())]
+        ax = ANCHOR[0] if sl.dir > 0 else SPR_W - ANCHOR[0]
         cr.save()
         cr.translate(sl.x, sl.y)
         cr.rotate(sl.tilt)
-        cr.scale(sl.dir, 1)
-        cr.set_source_surface(surf, -ANCHOR[0], -ANCHOR[1])
+        cr.set_source_surface(surf, -ax, -ANCHOR[1])
         cr.paint()
         cr.restore()
 

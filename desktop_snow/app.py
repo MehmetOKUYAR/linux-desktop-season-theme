@@ -425,12 +425,12 @@ class SnowApp:
             options += ["hat"] * (0 if man.extras.get("hat") else 2) + ["scarf"]
         pick = options[int(rng.integers(0, len(options)))]
         if pick == "confetti":
-            self.effects.burst(cx, cy, 110)
+            self.effects.burst(cx, cy, 30)
         elif pick == "snow":
             self.world.burst_t = 5.0
         elif pick == "text":
             sw = self.overlay.screen_w
-            self.effects.text(_("happy"), min(max(cx, 180), sw - 180), max(cy - 30, 40))
+            self.effects.text(_("happy"), min(max(cx, 80), sw - 80), max(cy - 24, 24))
         else:
             if pick == "hat":
                 man.extras["hat"] = True
@@ -440,7 +440,7 @@ class SnowApp:
             bodies._mark(man)
             bodies.changed = True
             top = man.centers()[-1]
-            self.effects.burst(top[0], top[1] - top[2], 40)
+            self.effects.burst(top[0], top[1] - top[2], 15)
 
     def _schedule_plow(self):
         """Sabit aralıkla (varsayılan 2 dk) ya da çok kar birikince araç gelir."""
