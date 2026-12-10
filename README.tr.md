@@ -37,7 +37,7 @@ aracı izleyebilirsiniz. Katman odak almaz; tıklamalar doğrudan uygulamaların
 
 ## Kurulum (.deb)
 
-Releases sayfasından `desktop-snow_1.0.0_all.deb` dosyasını indirin, sonra:
+[Son sürüm sayfasından](https://github.com/MehmetOKUYAR/desktop-snow/releases/latest) `desktop-snow_1.0.0_all.deb` dosyasını indirin, sonra:
 
 ```bash
 sha256sum -c SHA256SUMS            # isteğe bağlı: indirmeyi doğrula
@@ -53,7 +53,7 @@ Ya da uygulama menüsünden **Masaüstü Karı**'nı açın. İlk çalıştırma
 ```bash
 sudo apt install python3-gi python3-gi-cairo python3-cairo python3-numpy \
     gir1.2-gtk-3.0 gir1.2-wnck-3.0 gir1.2-ayatanaappindicator3-0.1 x11-utils
-git clone <depo-adresi> desktop-snow
+git clone https://github.com/MehmetOKUYAR/desktop-snow.git
 cd desktop-snow
 ./desktop-snow
 ```

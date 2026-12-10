@@ -38,7 +38,7 @@ your applications.
 
 ## Install (.deb)
 
-Download `desktop-snow_1.0.0_all.deb` from the Releases page, then:
+Download `desktop-snow_1.0.0_all.deb` from the [latest release](https://github.com/MehmetOKUYAR/desktop-snow/releases/latest), then:
 
 ```bash
 sha256sum -c SHA256SUMS            # optional: verify the download
@@ -54,7 +54,7 @@ Or open **Desktop Snow** from the applications menu. On first run it adds itself
 ```bash
 sudo apt install python3-gi python3-gi-cairo python3-cairo python3-numpy \
     gir1.2-gtk-3.0 gir1.2-wnck-3.0 gir1.2-ayatanaappindicator3-0.1 x11-utils
-git clone <repository-url> desktop-snow
+git clone https://github.com/MehmetOKUYAR/desktop-snow.git
 cd desktop-snow
 ./desktop-snow
 ```
