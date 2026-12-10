@@ -391,7 +391,7 @@ class SnowApp:
                 if ry + rh > wy and rx < wx + ww and rx + rw > wx]
         if tops:
             free = min(tops) - (wy + 10) - 6
-            if free >= 75:
+            if free >= 90:
                 band = min(band, free)
         rng = self.world.rng
         # iki geçişten birinde 1–3 kutu
