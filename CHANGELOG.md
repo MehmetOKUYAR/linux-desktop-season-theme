@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.0 - 2026-12-10
+## 1.2.0 - 2026-12-11
 
 - **Santa's sleigh drops presents** (winter only; in *Auto* during winter months): a sleigh
   with two galloping reindeer visits every few minutes for 20–30 seconds: it flies across
@@ -17,6 +17,9 @@
   minute after start) and *Send Santa now*; `--santa-now` on the command line.
   Santa does not come while paused, over fullscreen windows or when the screen is locked.
 - The *Snowfall* item is named *Falling leaves* in autumn and *Falling petals* in spring.
+- The GitHub repository is now called **linux-desktop-season-theme**
+  (github.com/MehmetOKUYAR/linux-desktop-season-theme; the old address redirects). The app,
+  the command and the Debian package are still called `desktop-snow`.
 
 ## 1.1.0 - 2026-12-10
 
