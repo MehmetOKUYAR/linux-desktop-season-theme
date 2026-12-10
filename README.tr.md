@@ -24,6 +24,8 @@ aracı izleyebilirsiniz. Katman odak almaz; tıklamalar doğrudan uygulamaların
   yüzeylere zıplar. Bir yığın çok yükselince de gelir. Sürüklenebilir, tıklayınca yön
   değiştirir. İsterseniz kardan adamları yıkar.
 - Kar yavaşça erir; tam ekran pencerede ve ekran kilitliyken yağış durur.
+- Tepsiden Duraklat/Devam et: her şey gizlenir ve donar (işlemci kullanmaz), devam edince
+  kaldığı gibi geri gelir.
 - Tepsi menüsü, açılışta başlatma, tek örnek, düşük işlemci kullanımı.
 
 ## Gereksinimler
@@ -37,11 +39,11 @@ aracı izleyebilirsiniz. Katman odak almaz; tıklamalar doğrudan uygulamaların
 
 ## Kurulum (.deb)
 
-[Son sürüm sayfasından](https://github.com/MehmetOKUYAR/desktop-snow/releases/latest) `desktop-snow_1.0.0_all.deb` dosyasını indirin, sonra:
+[Son sürüm sayfasından](https://github.com/MehmetOKUYAR/desktop-snow/releases/latest) `desktop-snow_1.0.1_all.deb` dosyasını indirin, sonra:
 
 ```bash
 sha256sum -c SHA256SUMS            # isteğe bağlı: indirmeyi doğrula
-sudo apt install ./desktop-snow_1.0.0_all.deb
+sudo apt install ./desktop-snow_1.0.1_all.deb
 desktop-snow &
 ```
 
@@ -64,18 +66,21 @@ Paketi kendiniz üretmek için `./packaging/build-deb.sh` (root gerekmez; çıkt
 
 | Komut | Ne yapar |
 |---|---|
-| `desktop-snow` | başlatır (çalışıyorsa yenisini açmaz) |
+| `desktop-snow` | başlatır (çalışıyorsa yenisini açmaz, duraklatılmışsa sürdürür) |
 | `desktop-snow --intensity 0.5` | daha seyrek kar (0.2 ile 2 arası) |
 | `desktop-snow --fps 24` | daha düşük kare hızı, daha az işlemci |
 | `desktop-snow --max-window-pile 30 --max-ground-pile 70` | yığın yüksekliği sınırları (px) |
 | `desktop-snow --plow` | kar küreme aracını şimdi gönderir |
-| `desktop-snow --toggle` | kar yağışını durdurur/sürdürür |
+| `desktop-snow --pause` | duraklatır: her şeyi gizler ve durdurur |
+| `desktop-snow --resume` | kaldığı yerden sürdürür |
+| `desktop-snow --toggle` | duraklatır ya da sürdürür |
 | `desktop-snow --quit` | kapatır |
 | `desktop-snow --version` | sürümü yazar |
 
 Tek örnek çalışır; ikinci çağrı komutunu çalışan örneğe iletir.
 
-**Tepsi menüsü:** Kar yağışı, Yoğunluk (Az/Orta/Çok), Araç aralığı (1/2/5 dk, Kapalı),
+**Tepsi menüsü:** Duraklat/Devam et (her şeyi gizler ve dondurur; yeniden açılışta da
+korunur), Kar yağışı (yalnız yeni karı durdurur; yığınlar, kardan adamlar ve araç kalır), Yoğunluk (Az/Orta/Çok), Araç aralığı (1/2/5 dk, Kapalı),
 Çok kar birikince gelsin, Küreyici kardan adamları yıksın, Kar küreme aracını şimdi
 gönder, Karı temizle, Kardan adamları temizle, Açılışta başlat, Çıkış. Menü sistem diline
 göre Türkçe ya da İngilizce görünür.
@@ -108,7 +113,7 @@ değişen kısımları yeniden çizilir.
 Wayland'de program bir mesajla kapanır.
 
 **Kar durdu.** Tam ekran bir pencere (video, oyun) ya da kilit ekranı yağışı durdurur.
-Tepsi menüsündeki *Kar yağışı* seçeneğine de bakın.
+Tepsi menüsündeki *Duraklat/Devam et* ve *Kar yağışı* seçeneklerine de bakın.
 
 **Tepsi simgesi yok.** AppIndicator eklentisini açın ya da uygulamayı yukarıdaki komutlarla yönetin.
 

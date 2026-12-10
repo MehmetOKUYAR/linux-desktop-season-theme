@@ -26,15 +26,26 @@ class Tray:
             return
         # GNOME tepsi eklentisi tema yolundaki adı çözemiyor; mutlak dosya yolu veriyoruz
         self.indicator = AppIndicator.Indicator.new(
-            "desktop-snow", str(REPO_DIR / "data" / "desktop-snow-tray.svg"),
+            "desktop-snow", self._icon_path(),
             AppIndicator.IndicatorCategory.APPLICATION_STATUS)
         self.indicator.set_title(_("title"))
         self.indicator.set_status(AppIndicator.IndicatorStatus.ACTIVE)
         self.indicator.set_menu(self._build_menu())
 
+    def _icon_path(self):
+        # duraklatılınca soluk ikon
+        name = "desktop-snow-tray-paused.svg" if self.app.prefs.get("paused") else "desktop-snow-tray.svg"
+        return str(REPO_DIR / "data" / name)
+
     def _build_menu(self):
         menu = Gtk.Menu()
         prefs = self.app.prefs
+
+        # En üstte: her şeyi gizleyip donduran Duraklat / Devam et
+        self.pause_item = Gtk.MenuItem(label=_("resume") if prefs.get("paused") else _("pause"))
+        self.pause_item.connect("activate", lambda *_: self.app.command("toggle"))
+        menu.append(self.pause_item)
+        menu.append(Gtk.SeparatorMenuItem())
 
         self.snow_item = Gtk.CheckMenuItem(label=_("snowfall"))
         self.snow_item.set_active(prefs["enabled"])
@@ -129,4 +140,7 @@ class Tray:
             return
         self._syncing = True
         self.snow_item.set_active(self.app.prefs["enabled"])
+        paused = bool(self.app.prefs.get("paused"))
+        self.pause_item.set_label(_("resume") if paused else _("pause"))
+        self.indicator.set_icon_full(self._icon_path(), _("resume") if paused else _("title"))
         self._syncing = False

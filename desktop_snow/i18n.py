@@ -3,6 +3,8 @@ import locale
 import os
 
 _TEXTS = {
+    "pause": ("Pause", "Duraklat"),
+    "resume": ("Resume", "Devam et"),
     "snowfall": ("Snowfall", "Kar yağışı"),
     "intensity": ("Intensity", "Yoğunluk"),
     "low": ("Low", "Az"),

@@ -15,7 +15,7 @@ ICON = "desktop-snow" if INSTALLED else str(REPO_DIR / "data" / "desktop-snow.sv
 AUTOSTART_PATH = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "autostart" / "desktop-snow.desktop"
 APP_ENTRY_PATH = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share")) / "applications" / "desktop-snow.desktop"
 
-DEFAULTS = {"enabled": True, "intensity": 1.0, "autostart": True, "plow_interval": 2,
+DEFAULTS = {"enabled": True, "paused": False, "intensity": 1.0, "autostart": True, "plow_interval": 2,
             "plow_on_heavy": True, "plow_smash": True}
 INTENSITY_LEVELS = (("low", 0.5), ("medium", 1.0), ("high", 1.8))
 PLOW_INTERVALS = ((1, 1), (2, 2), (5, 5), ("off", 0))   # dakika

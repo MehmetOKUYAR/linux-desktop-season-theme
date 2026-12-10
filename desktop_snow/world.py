@@ -23,6 +23,7 @@ class World:
         self.window_rects = {}          # xid -> (x, y, w, h)
         self.order = []                 # görünür pencere yığınları, alttan üste
         self._spawn_acc = 0.0
+        self.snowing = True             # kapalıysa yeni tane yağmaz, mevcutlar sürer
         self._pointer = None
         self.dirty_rects = []           # bu karede yeniden çizilmesi gereken yığın alanları
         self.window_rects_shown = []    # görünür pencere dikdörtgenleri, alttan üste
@@ -177,7 +178,7 @@ class World:
 
         # Yeni taneler
         flakes_now = len(f) - f.count_kind(KIND_CHUNK)
-        self._spawn_acc += s.spawn_rate * dt
+        self._spawn_acc += s.spawn_rate * dt if self.snowing else 0.0
         n_new = int(self._spawn_acc)
         self._spawn_acc -= n_new
         n_new = min(n_new, max(0, s.max_flakes - flakes_now))

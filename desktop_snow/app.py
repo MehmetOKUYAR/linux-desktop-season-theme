@@ -70,6 +70,8 @@ class SnowApp:
         self.lock = ScreenLockWatch(self._update_pause)
         self.paused = False
         self.fullscreen = False
+        self._tick_id = None
+        self._paused_at = None
         self._last = time.monotonic()
         self._last_slow = time.monotonic()
         self._prev_tiles = np.zeros(0, dtype=np.int64)
@@ -99,15 +101,18 @@ class SnowApp:
     def run(self):
         self.overlay.show_all()
         self.overlay.make_click_through()
-        self._poll_windows()
+        self._poll_windows(force=True)     # duraklatılmış açılsa da zemin ve pencereler kurulur
         self.world.bodies.load_state(state.load())
         prefs_mod.write_app_entry()
         prefs_mod.write_autostart(bool(self.prefs["autostart"]))
         self.world.plow_smash = bool(self.prefs.get("plow_smash", True))
         self.world.bodies.on_smash = self._smash_to_plow
         self.tray = Tray(self)
+        self.world.snowing = bool(self.prefs["enabled"])
         self._reset_plow_timer()
-        GLib.timeout_add(max(5, int(1000 / self.s.fps)), self._tick)
+        self._update_pause()
+        if not self.paused:
+            self._start_tick()
         GLib.timeout_add(int(1000 / self.s.window_poll_hz), self._poll_windows)
         for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
             GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, sig, self._quit)
@@ -122,14 +127,27 @@ class SnowApp:
 
     # ------------------------------------------------------------------
     def _update_pause(self):
-        should = self.fullscreen or self.lock.active or not self.prefs["enabled"]
+        # Duraklatma (kullanıcı), tam ekran ya da kilit: katman gizlenir, simülasyon durur
+        should = self.fullscreen or self.lock.active or bool(self.prefs.get("paused"))
         if should == self.paused:
             return
         self.paused = should
         if should:
+            self._paused_at = time.monotonic()
+            self._stop_tick()
             self.overlay.hide()
         else:
-            self._last = time.monotonic()
+            now = time.monotonic()
+            if self._paused_at is not None:
+                # araç sayaçları duraklatma süresince donar
+                gap = now - self._paused_at
+                if self._plow_due is not None:
+                    self._plow_due += gap
+                self._last_plow_end += gap
+                self._paused_at = None
+            self._last = now
+            self._last_slow = now
+            self._start_tick()
             self._full_redraw = True
             self.overlay.show_all()
             self.overlay.make_click_through()
@@ -141,7 +159,19 @@ class SnowApp:
         mon = display.get_primary_monitor() or display.get_monitor(0)
         return mon.get_workarea()
 
-    def _poll_windows(self):
+    def _start_tick(self):
+        if self._tick_id is None:
+            self._tick_id = GLib.timeout_add(max(5, int(1000 / self.s.fps)), self._tick)
+
+    def _stop_tick(self):
+        if self._tick_id is not None:
+            GLib.source_remove(self._tick_id)
+            self._tick_id = None
+
+    def _poll_windows(self, force=False):
+        if self.prefs.get("paused") and not force:
+            # kullanıcı duraklattı: pencere taraması da yapılmaz (işlemci ~0)
+            return True
         infos = self.tracker.snapshot()
         self.fullscreen = (not self.s.ignore_fullscreen) and any(i.shown and i.fullscreen for i in infos)
         self._update_pause()
@@ -169,10 +199,11 @@ class SnowApp:
         if cmd == "plow":
             self.send_plow()
         elif cmd == "toggle":
-            self.set_enabled(not self.prefs["enabled"])
-        elif cmd == "show":
-            if not self.prefs["enabled"]:
-                self.set_enabled(True)
+            self.set_paused(not self.prefs.get("paused"))
+        elif cmd == "pause":
+            self.set_paused(True)
+        elif cmd in ("resume", "show"):
+            self.set_paused(False)
         elif cmd == "clear-snow":
             self.clear_snow()
         elif cmd == "clear-snowmen":
@@ -183,9 +214,24 @@ class SnowApp:
             self.tray.sync()
 
     def set_enabled(self, on: bool):
+        """Yalnız yeni kar yağışını açar/kapatır; yığınlar ve araç sürer."""
         self.prefs["enabled"] = bool(on)
+        self.world.snowing = bool(on)
+        prefs_mod.save(self.prefs)
+
+    def set_paused(self, on: bool):
+        """Her şeyi gizler ve dondurur; devam edince kaldığı yerden sürer."""
+        if bool(on) == bool(self.prefs.get("paused")):
+            return
+        if on:
+            state.save(self.world.bodies.to_state())
+        self.prefs["paused"] = bool(on)
         prefs_mod.save(self.prefs)
         self._update_pause()
+        if not on:
+            self._poll_windows()
+        if self.tray is not None:
+            self.tray.sync()
 
     def set_intensity(self, value: float):
         self.s.intensity = float(value)
@@ -559,7 +605,9 @@ def parse_args(argv=None):
     p.add_argument("--max-ground-pile", type=float, default=70.0,
                    help="max snow height at the screen bottom in px (default 70)")
     p.add_argument("--plow", action="store_true", help="send the snowplow now")
-    p.add_argument("--toggle", action="store_true", help="pause/resume snowfall")
+    p.add_argument("--pause", action="store_true", help="pause: hide everything and stop (CPU ~0)")
+    p.add_argument("--resume", action="store_true", help="resume after --pause")
+    p.add_argument("--toggle", action="store_true", help="toggle pause/resume")
     p.add_argument("--quit", action="store_true", help="quit the running instance")
     p.add_argument("--ignore-fullscreen", action="store_true",
                    help="keep snowing over fullscreen windows (testing)")
@@ -574,7 +622,8 @@ def parse_args(argv=None):
 
 def main(argv=None):
     args = parse_args(argv)
-    commands = [c for c, on in (("plow", args.plow), ("toggle", args.toggle), ("quit", args.quit)) if on]
+    commands = [c for c, on in (("plow", args.plow), ("pause", args.pause), ("resume", args.resume),
+                                 ("toggle", args.toggle), ("quit", args.quit)) if on]
     instance = single.Instance()
     if not instance.acquire():
         # zaten çalışıyor: komutu ilettikten sonra çık
@@ -597,7 +646,7 @@ def main(argv=None):
     for cmd in commands:
         if cmd == "plow":
             GLib.timeout_add(1500, lambda: (app.command("plow"), False)[1])
-        elif cmd == "toggle":
-            app.command("toggle")
+        elif cmd in ("toggle", "pause", "resume"):
+            app.command(cmd)
     app.run()
     return 0

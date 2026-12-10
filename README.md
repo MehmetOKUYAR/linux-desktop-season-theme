@@ -25,6 +25,8 @@ your applications.
   hops down to lower surfaces. It also comes when a pile gets too high. Drag it anywhere,
   click it to turn it around. It can knock snowmen down (optional).
 - Snow melts slowly; snowfall pauses over fullscreen windows and while the screen is locked.
+- Pause/Resume from the tray: everything is hidden and frozen (no CPU use) and comes back
+  exactly as it was.
 - Tray menu, start at login, single instance, low CPU use.
 
 ## Requirements
@@ -38,11 +40,11 @@ your applications.
 
 ## Install (.deb)
 
-Download `desktop-snow_1.0.0_all.deb` from the [latest release](https://github.com/MehmetOKUYAR/desktop-snow/releases/latest), then:
+Download `desktop-snow_1.0.1_all.deb` from the [latest release](https://github.com/MehmetOKUYAR/desktop-snow/releases/latest), then:
 
 ```bash
 sha256sum -c SHA256SUMS            # optional: verify the download
-sudo apt install ./desktop-snow_1.0.0_all.deb
+sudo apt install ./desktop-snow_1.0.1_all.deb
 desktop-snow &
 ```
 
@@ -66,18 +68,21 @@ lands in `dist/`).
 
 | Command | What it does |
 |---|---|
-| `desktop-snow` | start (or show the running instance) |
+| `desktop-snow` | start (or resume the running instance) |
 | `desktop-snow --intensity 0.5` | lighter snow (0.2 to 2) |
 | `desktop-snow --fps 24` | lower frame rate, less CPU |
 | `desktop-snow --max-window-pile 30 --max-ground-pile 70` | pile height limits in px |
 | `desktop-snow --plow` | send the snowplow now |
-| `desktop-snow --toggle` | pause/resume snowfall |
+| `desktop-snow --pause` | pause: hide everything and stop |
+| `desktop-snow --resume` | resume where it left off |
+| `desktop-snow --toggle` | pause or resume |
 | `desktop-snow --quit` | quit |
 | `desktop-snow --version` | print the version |
 
 Only one instance runs; a second call passes its command to the running one.
 
-**Tray menu:** Snowfall on/off, Intensity (Low/Medium/High), Snowplow interval
+**Tray menu:** Pause/Resume (hides and freezes everything; the state is kept across
+restarts), Snowfall (only stops new snow; piles, snowmen and the snowplow stay), Intensity (Low/Medium/High), Snowplow interval
 (1/2/5 min, Off), Come when snow piles up, Snowplow knocks down snowmen, Send the
 snowplow now, Clear snow, Clear snowmen, Start at login, Quit. The menu follows the
 system language (English or Turkish).
@@ -110,7 +115,7 @@ of the screen are redrawn.
 program exits with a message.
 
 **Snow stopped falling.** A fullscreen window (video, game) or the lock screen pauses it.
-Also check *Snowfall* in the tray menu.
+Also check *Pause/Resume* and *Snowfall* in the tray menu.
 
 **There is no tray icon.** Enable the AppIndicator extension, or control the app with the
 command line options above.

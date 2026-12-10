@@ -24,6 +24,7 @@ install -m 0644 "$ROOT/data/desktop-snow.svg" "$STAGE/usr/share/icons/hicolor/sc
 # Belgeler
 install -d "$STAGE/usr/share/doc/$PKG"
 install -m 0644 "$ROOT/README.md" "$STAGE/usr/share/doc/$PKG/README.md"
+install -m 0644 "$ROOT/CHANGELOG.md" "$STAGE/usr/share/doc/$PKG/CHANGELOG.md"
 install -m 0644 "$ROOT/packaging/copyright" "$STAGE/usr/share/doc/$PKG/copyright"
 
 # Paket bilgisi (sürüm ve boyut burada doldurulur)
