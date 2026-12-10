@@ -386,6 +386,13 @@ class SnowApp:
             return
         wx, wy, ww, wh = self._wa
         band = max(120.0, self.overlay.screen_h * 0.30 - 20)
+        # mümkünse en üstteki pencere tepesinin üstündeki boş bantta uçar
+        tops = [ry for rx, ry, rw, rh in self.world.window_rects_shown
+                if ry + rh > wy and rx < wx + ww and rx + rw > wx]
+        if tops:
+            free = min(tops) - (wy + 10) - 6
+            if free >= 75:
+                band = min(band, free)
         rng = self.world.rng
         # iki geçişten birinde 1–3 kutu
         drops = int(rng.integers(1, 4)) if self._santa_pass % 2 == 0 else 0

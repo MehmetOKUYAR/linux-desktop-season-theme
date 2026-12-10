@@ -123,7 +123,7 @@ Snowmen and leaf piles are saved separately, so switching seasons does not lose 
 
 ## Santa's sleigh and presents
 
-In winter (and in *Auto* during winter months) Santa's sleigh crosses the top of the screen
+In winter (and in *Auto* during winter months) Santa's sleigh crosses above your windows
 every 3 minutes, the first time about a minute after start. Every second visit it drops 1–3
 presents. Click a present to open it: confetti, a short snow shower, a hat or a new scarf for
 the nearest snowman (kept), or "Happy New Year!". Click the sleigh and Santa waves and drops

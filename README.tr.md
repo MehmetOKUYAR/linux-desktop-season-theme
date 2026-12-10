@@ -120,8 +120,8 @@ Kardan adamlar ve yaprak tepeleri ayrı saklanır; mevsim değiştirince kaybolm
 
 ## Noel Baba kızağı ve hediyeler
 
-Kışın (ve *Otomatik*'te kış aylarında) Noel Baba'nın kızağı 3 dakikada bir ekranın üst
-kısmından geçer; ilk geliş açılıştan yaklaşık bir dakika sonradır. İki geçişten birinde 1–3
+Kışın (ve *Otomatik*'te kış aylarında) Noel Baba'nın kızağı 3 dakikada bir pencerelerin üstünden
+geçer; ilk geliş açılıştan yaklaşık bir dakika sonradır. İki geçişten birinde 1–3
 hediye bırakır. Kutuya tıklayınca açılır: konfeti, kısa bir kar sağanağı, en yakın kardan adama
 şapka ya da yeni atkı (kalıcı) veya "Mutlu Yıllar!". Kızağa tıklarsanız Noel Baba el sallar ve
 bir kutu daha bırakır. Ekranda en çok 5 açılmamış kutu kalır; eskisi karın içine batar, her kutu

@@ -3,7 +3,7 @@
 ## 1.2.0 - 2026-12-10
 
 - **Santa's sleigh drops presents** (winter only; in *Auto* during winter months): a sleigh
-  with three galloping reindeer crosses the top of the screen every few minutes on a gentle
+  with two galloping reindeer crosses above your windows every few minutes on a gentle
   wave, leaving a fading sparkle trail. Every second visit it drops 1–3 presents that land on
   snow, windows or the floor.
 - **Presents:** click one to open it: confetti, a short heavy snow shower, a hat or a new

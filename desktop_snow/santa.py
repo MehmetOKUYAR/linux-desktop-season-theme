@@ -9,23 +9,15 @@ import math
 import cairo
 import numpy as np
 
-# Kızağın yerel kutusu (sağa bakarken, kızağın alt ortası 0,0): sol, üst, sağ, alt
-BOX = (-62, -84, 262, 16)
-FRAMES = 8              # dörtnala döngüsündeki kare sayısı
+# Kızağın kutusu (sağa bakarken, kızak ayağının alt ortası 0,0): sol, üst, sağ, alt
+BOX = (-28, -45, 104, 7)
+FRAMES = 4              # dörtnala döngüsü: iki ana poz + iki ara geçiş
 GALLOP_HZ = 2.6         # saniyedeki adım döngüsü
 WAVE_TIME = 1.6         # tıklanınca el sallama süresi (s)
 SPARKLE_LIFE = 1.1      # parıltının sönme süresi (s)
 CONFETTI_LIFE = 2.6
 TEXT_LIFE = 2.6
 
-COAT = (0.82, 0.10, 0.12)
-COAT_DARK = (0.60, 0.05, 0.08)
-FUR = (0.98, 0.97, 0.95)
-SKIN = (0.98, 0.80, 0.68)
-DEER = (0.55, 0.36, 0.20)
-DEER_DARK = (0.38, 0.23, 0.12)
-DEER_LIGHT = (0.80, 0.65, 0.48)
-GOLD = (0.98, 0.78, 0.22)
 CONFETTI_COLORS = ((0.95, 0.25, 0.30), (0.25, 0.65, 0.95), (0.98, 0.80, 0.20),
                    (0.35, 0.80, 0.40), (0.85, 0.40, 0.90), (1.0, 1.0, 1.0))
 
@@ -41,10 +33,11 @@ class Sleigh:
         margin = BOX[2] + 40
         self.x_start = x0 - margin if self.dir > 0 else x0 + width + margin
         self.x_end = x0 + width + margin if self.dir > 0 else x0 - margin
-        self.amp = float(rng.uniform(10, min(28, band * 0.25)))
-        # dalganın tepesinde bile geyik boynuzları ekranın içinde kalsın
-        low = top - BOX[1] + self.amp + 4
-        self.base_y = float(max(low, top + rng.uniform(0.35, 0.75) * band))
+        self.amp = float(rng.uniform(6, max(6.5, min(16, band * 0.2))))
+        # dalganın tepesinde de dibinde de bandın içinde kalsın
+        low = top - BOX[1] + self.amp + 2
+        high = max(low, top + band - BOX[3] - self.amp)
+        self.base_y = float(rng.uniform(low, high))
         self.period = float(rng.uniform(2.6, 4.0))
         self.t = 0.0
         self.x, self.y = self.x_start, self.base_y
@@ -75,11 +68,11 @@ class Sleigh:
             s[1] += 8 * dt
         self.sparkles = [s for s in self.sparkles if s[2] < SPARKLE_LIFE]
         if p < 1.0 and self.rng.random() < 0.9:
-            back = self.x - self.dir * 55
-            self.sparkles.append([back + self.rng.normal(0, 6), self.y - 6 + self.rng.normal(0, 5),
-                                  0.0, float(self.rng.uniform(2.0, 4.0))])
+            back = self.x - self.dir * 27
+            self.sparkles.append([back + self.rng.normal(0, 3), self.y - 8 + self.rng.normal(0, 3),
+                                  0.0, float(self.rng.uniform(1.5, 3.0))])
         # hediye: çuvalın altından düşer
-        sack_x = self.x - self.dir * 30
+        sack_x = self.x - self.dir * 11
         while self.drop_xs and (sack_x - self.drop_xs[0]) * self.dir >= 0:
             self.drop_xs.pop(0)
             drop_cb(sack_x, self.y - 20, self.dir * 60.0)
@@ -198,34 +191,323 @@ class Effects:
             cr.fill()
 
 
+
 # ----------------------------------------------------------------------
-# Çizim
+# Çizim: gölgeli vektör (D1). Kareler bir kez ImageSurface'a çizilir, sonra yalnız kopyalanır.
 # ----------------------------------------------------------------------
+COAT_RED = (0.78, 0.10, 0.12)
+SKIN_T = (0.96, 0.76, 0.64)
+BELT = (0.12, 0.08, 0.07)
+GOLD_T = (0.93, 0.74, 0.28)
+LACQ = (0.66, 0.07, 0.11)
+RUNNER = (0.86, 0.68, 0.30)
+SACK = (0.62, 0.45, 0.27)
+DEER_C = (0.52, 0.34, 0.20)
+DEER_D = (0.32, 0.20, 0.12)
+DEER_L = (0.86, 0.77, 0.63)
+FUR_C = (0.97, 0.95, 0.92)
+HOOF = (0.14, 0.10, 0.08)
+ANTLER = (0.78, 0.68, 0.52)
+STRAP = (0.70, 0.10, 0.12)
+LEATHER = (0.25, 0.15, 0.09)
+MITT = (0.13, 0.30, 0.18)
+GIFT_KINDS = (((0.78, 0.12, 0.16), GOLD_T, "stripe"), ((0.15, 0.45, 0.30), (0.96, 0.94, 0.90), "dots"))
+
+# Sprite yüzeyinde yerel orijin payı ve boyutu; kızağın alt ortası yerel (24, 37)
+SPR_OX, SPR_OY, SPR_W, SPR_H = 4, 8, 132, 52
+ANCHOR = (24 + SPR_OX, 37 + SPR_OY)
+DEERS = ((68, 19), (102, 16))
+DEER_SCALE = 0.85
+# Geyik bacakları: iki ana poz (açık uçuş, toplu adım); kareler arası ara geçiş
+LEG_POSES = ({"fn": (62, 25), "ff": (48, 12), "hn": (-60, -28), "hf": (-46, -16)},
+             {"fn": (25, -70), "ff": (12, -55), "hn": (35, -25), "hf": (22, -12)})
+GIFT_OX, GIFT_OY, GIFT_W, GIFT_H = 3, 17, 22, 21
+
+
+def _mul(c, k):
+    return tuple(min(1.0, x * k) for x in c)
+
+
+class _Paint:
+    """Üstten ışıklı gradyan dolgu + ince koyu kontur."""
+
+    def __init__(self, cr):
+        self.cr = cr
+
+    def fill(self, path, c, outline=True):
+        cr = self.cr
+        path()
+        _x0, y0, _x1, y1 = cr.fill_extents()
+        g = cairo.LinearGradient(0, y0, 0, y1)
+        g.add_color_stop_rgb(0, *_mul(c, 1.28))
+        g.add_color_stop_rgb(0.45, *c)
+        g.add_color_stop_rgb(1, *_mul(c, 0.68))
+        cr.set_source(g)
+        if outline:
+            cr.fill_preserve()
+            cr.set_source_rgba(*_mul(c, 0.35), 0.9)
+            cr.set_line_width(0.45)
+            cr.stroke()
+        else:
+            cr.fill()
+
+    def line(self, pts, c, w, outline=True):
+        cr = self.cr
+        cr.set_line_cap(cairo.LINE_CAP_ROUND)
+        cr.set_line_join(cairo.LINE_JOIN_ROUND)
+
+        def path():
+            cr.move_to(*pts[0])
+            for p in pts[1:]:
+                cr.line_to(*p)
+        if outline:
+            path()
+            cr.set_source_rgba(*_mul(c, 0.35), 0.9)
+            cr.set_line_width(w + 0.7)
+            cr.stroke()
+        path()
+        cr.set_source_rgb(*c)
+        cr.set_line_width(w)
+        cr.stroke()
+
+    def ellipse(self, x, y, rx, ry, rot=0.0):
+        cr = self.cr
+        return lambda: (cr.save(), cr.translate(x, y), cr.rotate(rot), cr.scale(rx, ry),
+                        cr.arc(0, 0, 1, 0, 2 * math.pi), cr.restore())
+
+
+def _leg(P, hip, a1, a2, c):
+    x, y = hip
+    jx, jy = x + 6.2 * math.sin(math.radians(a1)), y + 6.2 * math.cos(math.radians(a1))
+    fx, fy = jx + 6.6 * math.sin(math.radians(a2)), jy + 6.6 * math.cos(math.radians(a2))
+    P.line([(x, y), (jx, jy)], c, 2.3)                 # üst bacak
+    P.line([(jx, jy), (fx, fy)], c, 1.15)              # ince alt bacak
+    P.line([(fx, fy), (fx + 0.7 * math.sin(math.radians(a2 + 30)), fy + 0.9)], HOOF, 1.3, outline=False)
+
+
+def _reindeer(P, legs):
+    """Sağa bakan geyik; yerel sırt ortası (0,0). legs: bacak açıları."""
+    cr = P.cr
+    _leg(P, (5.5, 0.5), *legs["ff"], DEER_D)
+    _leg(P, (-9.5, -0.5), *legs["hf"], DEER_D)
+    P.fill(P.ellipse(-12.6, -3, 1.2, 1.9, -0.5), FUR_C, outline=False)     # kuyruk
+
+    def body():
+        cr.move_to(-12, -1)
+        cr.curve_to(-12, -5, -6, -6, 0, -5.5)
+        cr.curve_to(5, -5.2, 9, -6, 11, -3)
+        cr.curve_to(12.5, 0, 11, 3.5, 7, 4)
+        cr.curve_to(2, 5, -5, 5, -9, 3.5)
+        cr.curve_to(-12, 2.5, -13, 1, -12, -1)
+        cr.close_path()
+    P.fill(body, DEER_C)
+    P.fill(lambda: (cr.move_to(-7, 3.2), cr.curve_to(-2, 4.6, 4, 4.4, 7.5, 3.4),
+                    cr.curve_to(3, 2.6, -3, 2.6, -7, 3.2), cr.close_path()), DEER_L, outline=False)
+
+    def neck():
+        cr.move_to(6.5, -5)
+        cr.curve_to(9, -8, 11.5, -11, 13.5, -13.5)
+        cr.line_to(16.2, -11.2)
+        cr.curve_to(14, -8, 12.5, -4, 11.2, -1)
+        cr.close_path()
+    P.fill(neck, DEER_C)
+    P.fill(lambda: (cr.move_to(11.5, -1.5), cr.curve_to(13.8, -5, 15.6, -8.5, 15.8, -10.8),
+                    cr.curve_to(14.6, -8, 12.6, -4.5, 10.6, -2.2), cr.close_path()), DEER_L, outline=False)
+
+    def head():
+        cr.move_to(13, -15)
+        cr.curve_to(16, -16.5, 19, -14, 21, -12.3)
+        cr.curve_to(21.6, -11, 19.5, -10, 17.5, -10.4)
+        cr.curve_to(15.5, -10.8, 12.5, -12, 13, -15)
+        cr.close_path()
+    P.fill(head, DEER_C)
+    P.fill(lambda: (cr.move_to(13.6, -14.6), cr.line_to(10.4, -16.6), cr.line_to(12.6, -13.2),
+                    cr.close_path()), DEER_D, outline=False)                # kulak
+    cr.arc(16.2, -13.6, 0.55, 0, 2 * math.pi)                               # göz
+    cr.set_source_rgb(0.06, 0.04, 0.03)
+    cr.fill()
+    cr.arc(20.9, -11.9, 0.6, 0, 2 * math.pi)                                # koyu burun
+    cr.set_source_rgb(0.12, 0.08, 0.06)
+    cr.fill()
+    for dx, k in ((1.3, 0.8), (0, 1.0)):                                    # dallı boynuzlar
+        ac = _mul(ANTLER, k)
+        P.line([(14.2 + dx, -15.3), (13.2 + dx, -18), (10.8 + dx, -20.5), (8.2 + dx, -22.6)], ac, 0.85)
+        P.line([(13.4 + dx, -17.4), (15.6 + dx, -20.6)], ac, 0.7)
+        P.line([(11.2 + dx, -20.1), (12 + dx, -23.6)], ac, 0.7)
+        P.line([(14.2 + dx, -15.8), (16.6 + dx, -17.2)], ac, 0.6)
+    _leg(P, (7, 1), *legs["fn"], DEER_C)
+    _leg(P, (-8, 0), *legs["hn"], DEER_C)
+    # koşum: göğüs ve bel kayışı, altın çan
+    P.line([(6.6, -5.2), (8.6, -1), (9.4, 3.4)], STRAP, 1.2)
+    P.line([(-2, -5.5), (-2.2, 4.6)], STRAP, 1.0)
+    P.fill(lambda: cr.arc(10.4, 3.9, 1.05, 0, 2 * math.pi), GOLD_T)
+
+
+def _sleigh(P, wave):
+    """Kıvrık metal ayaklı lake kızak, dolu çuval, Noel Baba. Dizgin tutan elin yerini döner."""
+    cr = P.cr
+    for x in (8, 21, 34):
+        P.line([(x, 31), (x, 37)], RUNNER, 0.9)
+    P.line([(1, 37), (40, 37)], RUNNER, 1.3)
+    cr.move_to(40, 37)
+    cr.curve_to(46, 37, 48.5, 33, 46.5, 29.3)
+    cr.curve_to(45.2, 27.2, 42.2, 27.8, 42.8, 30)
+    cr.set_source_rgb(*_mul(RUNNER, 0.35))
+    cr.set_line_width(2.0)
+    cr.stroke_preserve()
+    cr.set_source_rgb(*RUNNER)
+    cr.set_line_width(1.3)
+    cr.stroke()
+    # dolu hediye çuvalı
+    P.fill(lambda: (cr.move_to(6.5, 21.5), cr.curve_to(4, 12, 9.5, 6.5, 14, 7.3),
+                    cr.curve_to(19, 6.6, 21.5, 13, 19.5, 21.5), cr.close_path()), SACK)
+    for (x, y, w, h, c) in ((8.6, 4.2, 3.6, 3.6, (0.22, 0.55, 0.85)), (12.4, 3.0, 3.4, 4.6, (0.25, 0.62, 0.32)),
+                            (15.8, 4.6, 3.2, 3.2, GOLD_T)):
+        P.fill(lambda x=x, y=y, w=w, h=h: cr.rectangle(x, y, w, h), c)
+        P.line([(x + w / 2, y + 0.2), (x + w / 2, y + h - 0.2)], FUR_C, 0.5, outline=False)
+    P.line([(11.3, 8.2), (16.6, 8.0)], _mul(SACK, 0.6), 0.8, outline=False)
+    # Noel Baba: ceket, kemer, kürk yaka
+    P.fill(lambda: (cr.move_to(21, 22), cr.curve_to(21, 13, 25, 10, 28.5, 10),
+                    cr.curve_to(32, 10, 34, 14, 34, 22), cr.close_path()), COAT_RED)
+    P.fill(lambda: cr.rectangle(21.4, 16, 12.4, 1.7), BELT, outline=False)
+    P.fill(lambda: cr.rectangle(27, 15.6, 2.2, 2.4), GOLD_T)
+    P.fill(lambda: cr.rectangle(27.6, 10.5, 1.2, 5.2), FUR_C, outline=False)
+    P.fill(P.ellipse(28.4, 10.6, 4.2, 1.6), FUR_C)
+    hand = (37.4, 14.4)
+    P.line([(31.5, 12.2), hand], COAT_RED, 2.5)
+    P.fill(lambda: cr.arc(hand[0], hand[1], 1.15, 0, 2 * math.pi), MITT)
+    if wave is not None:
+        # öbür el havada sallanır
+        ang = math.radians(-150 + 25 * math.sin(wave * 2 * math.pi))
+        wx, wy = 24.5 + 7.5 * math.cos(ang), 12 + 7.5 * math.sin(ang)
+        P.line([(24.5, 12), (wx, wy)], COAT_RED, 2.4)
+        P.fill(lambda: cr.arc(wx, wy, 1.15, 0, 2 * math.pi), MITT)
+    # yüz, beyaz sakal, şapka ve ponpon
+    P.fill(lambda: cr.arc(28.7, 6.8, 2.5, 0, 2 * math.pi), SKIN_T)
+    P.fill(lambda: (cr.move_to(26, 6.8), cr.curve_to(25.4, 12.4, 31.8, 12.6, 31.4, 6.8),
+                    cr.curve_to(30.2, 8.6, 27.2, 8.6, 26, 6.8), cr.close_path()), FUR_C)
+    cr.arc(29.8, 6.1, 0.45, 0, 2 * math.pi)
+    cr.set_source_rgb(0.1, 0.07, 0.06)
+    cr.fill()
+    cr.arc(30.6, 7.3, 0.7, 0, 2 * math.pi)
+    cr.set_source_rgba(0.95, 0.55, 0.5, 0.8)
+    cr.fill()
+
+    def hat():
+        cr.move_to(25.8, 5.4)
+        cr.curve_to(25.6, 2.0, 28.5, 0.8, 30.6, 2.2)
+        cr.curve_to(31.4, 3.0, 31.6, 4.2, 31.6, 5.4)
+        cr.close_path()
+        cr.move_to(27, 2.2)
+        cr.curve_to(25.2, 1.0, 23.6, 1.8, 23.2, 3.6)
+        cr.line_to(24.4, 3.9)
+        cr.curve_to(24.8, 3.0, 25.8, 2.7, 26.6, 3.2)
+        cr.close_path()
+    P.fill(hat, COAT_RED)
+    P.fill(P.ellipse(28.7, 5.3, 3.2, 0.9), FUR_C)
+    P.fill(lambda: cr.arc(23.3, 4.1, 1.15, 0, 2 * math.pi), FUR_C)
+    # lake gövde (Noel Baba'nın önünde) + altın süs
+
+    def body():
+        cr.move_to(3, 14)
+        cr.curve_to(1, 18, 2, 28, 8, 31)
+        cr.line_to(36, 31)
+        cr.curve_to(41, 31, 44, 27, 44, 23)
+        cr.curve_to(44, 21, 46, 19.5, 47.5, 20.5)
+        cr.curve_to(48, 18, 45, 17, 42.5, 19)
+        cr.line_to(40, 21)
+        cr.line_to(12, 21)
+        cr.curve_to(9, 21, 8, 15, 5, 12.5)
+        cr.curve_to(4, 12, 3, 13, 3, 14)
+        cr.close_path()
+    P.fill(body, LACQ)
+    P.line([(4.5, 25.5), (15, 28), (30, 28), (42, 25)], GOLD_T, 0.7, outline=False)
+    P.fill(lambda: cr.arc(4.4, 13.4, 1.2, 0, 2 * math.pi), GOLD_T)
+    return hand
+
+
+def _legs_at(f):
+    """FRAMES karelik döngüde ara pozu verir (0 → 1 → 0)."""
+    u = 0.5 - 0.5 * math.cos(f / FRAMES * 2 * math.pi)
+    a, b = LEG_POSES
+    return {k: (a[k][0] + (b[k][0] - a[k][0]) * u, a[k][1] + (b[k][1] - a[k][1]) * u) for k in a}
+
+
+def _team(cr, f, wave):
+    P = _Paint(cr)
+    S = DEER_SCALE
+    legs = _legs_at(f)
+    prev = (44, 24)
+    for cx, cy in DEERS:                     # çekme kayışları
+        P.line([prev, (cx + 8.6 * S, cy - 1.0 * S)], LEATHER, 0.5, outline=False)
+        prev = (cx - 11 * S, cy + 0.5 * S)
+    hand = _sleigh(P, wave)
+    for i, (cx, cy) in enumerate(DEERS):
+        P.line([hand, (cx + 7 * S, cy - 4.5 * S)], LEATHER, 0.4, outline=False)    # dizgin
+        cr.save()
+        cr.translate(cx, cy + (0.6 if (f + i) % 2 else 0))
+        cr.scale(S, S)
+        _reindeer(P, _legs_at((f + i * FRAMES // 4) % FRAMES) if i else legs)
+        cr.restore()
+
+
+def _view(surf):
+    surf.flush()
+    return np.ndarray((surf.get_height(), surf.get_stride() // 4, 4), np.uint8,
+                      surf.get_data())[:, :surf.get_width()]
+
+
+def _blur(a, r):
+    k = 2 * r + 1
+    p = np.pad(a, r, mode="constant")
+    c = p.cumsum(0)
+    c = np.vstack([c[k - 1:k], c[k:] - c[:-k]]).cumsum(1)
+    c = np.hstack([c[:, k - 1:k], c[:, k:] - c[:, :-k]])
+    return c / (k * k)
+
+
+def _drop_shadow(surf, dx=1, dy=2, strength=0.28):
+    """Havada hafif gölge: bulanık alfa, aşağı-sağa kaydırılmış, sprite'ın altına."""
+    a = _view(surf)
+    alpha = a[..., 3] / 255.0
+    sh = np.zeros_like(alpha)
+    sh[dy:, dx:] = _blur(alpha, 1)[:-dy, :-dx]
+    add = 255 * strength * sh * (1 - alpha)
+    a[..., 3] = np.clip(a[..., 3] + add, 0, 255).astype(np.uint8)
+    surf.mark_dirty()
+
+
+def _render(w, h, draw):
+    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h)
+    cr = cairo.Context(surf)
+    draw(cr)
+    _drop_shadow(surf)
+    return surf
+
+
 class SleighArt:
-    """Kızak karelerini (dörtnala × el sallama) hedef yüzeyle uyumlu bir kez üretir."""
+    """Kızak kareleri (dörtnala × el sallama) bir kez çizilir ve önbellekte tutulur."""
 
     def __init__(self):
         self.frames = None
         self.spark = None
 
-    def ensure(self, target):
+    def ensure(self, target=None):
         if self.frames is not None:
             return
-        l, t, r, b = BOX
         self.frames = {}
         for wave in (False, True):
             for f in range(FRAMES):
-                surf = target.create_similar(cairo.CONTENT_COLOR_ALPHA, int(r - l), int(b - t))
-                cr = cairo.Context(surf)
-                cr.translate(-l, -t)
-                _draw_sleigh(cr, f / FRAMES * 2 * math.pi, f if wave else None)
-                self.frames[(wave, f)] = surf
-        s = 12
-        self.spark = target.create_similar(cairo.CONTENT_COLOR_ALPHA, s, s)
+                def draw(cr, f=f, wave=wave):
+                    cr.translate(SPR_OX, SPR_OY)
+                    _team(cr, f, (f / FRAMES * 2) % 1.0 if wave else None)
+                self.frames[(wave, f)] = _render(SPR_W, SPR_H, draw)
+        s = 8
+        self.spark = cairo.ImageSurface(cairo.FORMAT_ARGB32, s, s)
         cr = cairo.Context(self.spark)
         g = cairo.RadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2)
         g.add_color_stop_rgba(0, 1, 1, 0.9, 1)
-        g.add_color_stop_rgba(0.35, 1, 0.92, 0.6, 0.8)
+        g.add_color_stop_rgba(0.35, 1, 0.9, 0.55, 0.8)
         g.add_color_stop_rgba(1, 1, 0.85, 0.4, 0)
         cr.set_source(g)
         cr.paint()
@@ -233,323 +515,110 @@ class SleighArt:
     def draw(self, cr, sl):
         for x, y, age, size in sl.sparkles:
             a = max(0.0, 1.0 - age / SPARKLE_LIFE)
-            sc = size / 6.0
+            sc = size / 4.0
             cr.save()
             cr.translate(x, y)
             cr.scale(sc, sc)
-            cr.set_source_surface(self.spark, -6, -6)
+            cr.set_source_surface(self.spark, -4, -4)
             cr.paint_with_alpha(a)
             cr.restore()
         if sl.t >= sl.duration:
             return
-        wave = sl.wave_t > 0
-        surf = self.frames[(wave, sl.frame())]
-        l, t, _r, _b = BOX
+        surf = self.frames[(sl.wave_t > 0, sl.frame())]
         cr.save()
         cr.translate(sl.x, sl.y)
         cr.rotate(sl.tilt)
         cr.scale(sl.dir, 1)
-        cr.set_source_surface(surf, l, t)
+        cr.set_source_surface(surf, -ANCHOR[0], -ANCHOR[1])
         cr.paint()
         cr.restore()
 
 
-def _reindeer(cr, x, y, phase):
-    """Sağa bakan geyik; (x, y) gövde altı. phase: dörtnala adım açısı."""
-    cr.set_line_cap(cairo.LINE_CAP_ROUND)
-    # bacaklar (arkadakiler biraz koyu)
-    legs = ((-11, phase + math.pi, DEER_DARK), (12, phase, DEER_DARK),
-            (-8, phase + math.pi + 0.6, DEER), (15, phase + 0.6, DEER))
-    for lx, ph, col in legs:
-        sw = math.sin(ph)
-        hx, hy = x + lx, y - 4
-        kx, ky = hx + sw * 7, hy + 9
-        fx, fy = kx + math.sin(ph - 0.8) * 6 - 2, ky + 8
-        cr.set_source_rgb(*col)
-        cr.set_line_width(3.2)
-        cr.move_to(hx, hy)
-        cr.line_to(kx, ky)
-        cr.line_to(fx, fy)
+# ----------------------------------------------------------------------
+# Hediye kutusu: desenli ön yüz, koyu yan yüz, açık kapak, kurdele ve fiyonk
+# ----------------------------------------------------------------------
+_GIFT_CACHE = {}
+
+
+def _gift_body(P, paper, ribbon, kind):
+    cr = P.cr
+    W, H, D = 12.0, 10.0, 3.0
+    P.fill(lambda: (cr.move_to(W, 0), cr.line_to(W + D, -2), cr.line_to(W + D, -H - 2),
+                    cr.line_to(W, -H), cr.close_path()), _mul(paper, 0.7))
+    P.fill(lambda: cr.rectangle(0, -H, W, H), paper)
+    cr.save()
+    cr.rectangle(0, -H, W, H)
+    cr.clip()
+    cr.set_source_rgba(*FUR_C, 0.55)
+    if kind == "stripe":
+        cr.set_line_width(0.9)
+        for i in range(-12, 16, 3):
+            cr.move_to(i, 0)
+            cr.line_to(i + H, -H)
         cr.stroke()
-        cr.set_source_rgb(0.20, 0.13, 0.08)
-        cr.arc(fx, fy, 1.7, 0, 2 * math.pi)
-        cr.fill()
-    bob = math.sin(phase * 2) * 1.2
-    # gövde
-    cr.save()
-    cr.translate(x, y - 10 + bob)
-    cr.scale(20, 9)
-    cr.arc(0, 0, 1, 0, 2 * math.pi)
+    else:
+        for yy in range(1, 10, 3):
+            for xx in range(1 + (yy // 3) % 2, 13, 3):
+                cr.arc(xx, -yy - 0.5, 0.55, 0, 2 * math.pi)
+                cr.fill()
     cr.restore()
-    g = cairo.LinearGradient(0, y - 19, 0, y - 1)
-    g.add_color_stop_rgb(0, *DEER)
-    g.add_color_stop_rgb(1, *DEER_DARK)
-    cr.set_source(g)
-    cr.fill()
-    # açık renkli karın ve kuyruk
-    cr.save()
-    cr.translate(x + 2, y - 5 + bob)
-    cr.scale(12, 3.5)
-    cr.arc(0, 0, 1, 0, math.pi)
-    cr.restore()
-    cr.set_source_rgb(*DEER_LIGHT)
-    cr.fill()
-    cr.arc(x - 20, y - 14 + bob, 3, 0, 2 * math.pi)
-    cr.set_source_rgb(*FUR)
-    cr.fill()
-    # boyun ve baş
-    hx, hy = x + 24, y - 30 + bob
-    cr.move_to(x + 12, y - 16 + bob)
-    cr.line_to(hx - 3, hy + 4)
-    cr.line_to(hx + 3, hy + 6)
-    cr.line_to(x + 19, y - 10 + bob)
-    cr.close_path()
-    cr.set_source_rgb(*DEER)
-    cr.fill()
-    cr.save()
-    cr.translate(hx + 3, hy)
-    cr.rotate(0.25)
-    cr.scale(8, 5.5)
-    cr.arc(0, 0, 1, 0, 2 * math.pi)
-    cr.restore()
-    cr.set_source_rgb(*DEER)
-    cr.fill()
-    cr.arc(hx + 10, hy + 2, 2.0, 0, 2 * math.pi)       # burun (koyu)
-    cr.set_source_rgb(0.22, 0.14, 0.10)
-    cr.fill()
-    cr.arc(hx + 3, hy - 1.5, 1.2, 0, 2 * math.pi)      # göz
-    cr.set_source_rgb(0.08, 0.06, 0.05)
-    cr.fill()
-    # kulak ve boynuzlar
-    cr.move_to(hx - 2, hy - 3)
-    cr.line_to(hx - 9, hy - 6)
-    cr.line_to(hx - 3, hy - 0.5)
-    cr.close_path()
-    cr.set_source_rgb(*DEER_DARK)
-    cr.fill()
-    cr.set_source_rgb(0.42, 0.28, 0.16)
-    cr.set_line_width(1.8)
-    for dx in (-1.0, 2.0):
-        bx, by = hx + dx, hy - 4
-        cr.move_to(bx, by)
-        cr.line_to(bx - 4, by - 13)
-        cr.move_to(bx - 1.5, by - 5)
-        cr.line_to(bx + 3, by - 10)
-        cr.move_to(bx - 3, by - 9)
-        cr.line_to(bx - 9, by - 13)
-    cr.stroke()
-    # koşum: kırmızı bant ve altın çan
-    cr.set_source_rgb(*COAT)
-    cr.set_line_width(3)
-    cr.move_to(x + 10, y - 19 + bob)
-    cr.line_to(x + 12, y - 2 + bob)
-    cr.stroke()
-    cr.arc(x + 12, y - 2 + bob, 2.2, 0, 2 * math.pi)
-    cr.set_source_rgb(*GOLD)
-    cr.fill()
+    P.fill(lambda: cr.rectangle(W / 2 - 1, -H, 2, H), ribbon, outline=False)
+    P.fill(lambda: (cr.move_to(W, -H / 2 - 1), cr.line_to(W + D, -H / 2 - 3), cr.line_to(W + D, -H / 2 - 1),
+                    cr.line_to(W, -H / 2 + 1), cr.close_path()), _mul(ribbon, 0.75), outline=False)
 
 
-def _sleigh_body(cr):
-    """Kırmızı kızak: altın kızaklar ve kıvrık burun."""
-    cr.set_line_cap(cairo.LINE_CAP_ROUND)
-    # kızak ayakları
-    cr.set_source_rgb(*GOLD)
-    cr.set_line_width(2.6)
-    cr.move_to(-50, 8)
-    cr.line_to(44, 8)
-    cr.curve_to(58, 8, 62, 0, 56, -6)
-    cr.stroke()
-    for sx in (-34, 0, 30):
-        cr.move_to(sx, 8)
-        cr.line_to(sx + 3, -2)
-    cr.stroke()
-    # gövde
-    cr.move_to(-54, -30)
-    cr.curve_to(-58, -14, -50, -2, -36, -2)
-    cr.line_to(30, -2)
-    cr.curve_to(46, -2, 52, -14, 50, -26)
-    cr.curve_to(49, -34, 58, -38, 62, -32)
-    cr.curve_to(56, -46, 40, -42, 38, -30)
-    cr.line_to(-54, -30)
-    cr.close_path()
-    g = cairo.LinearGradient(0, -40, 0, -2)
-    g.add_color_stop_rgb(0, 0.90, 0.16, 0.16)
-    g.add_color_stop_rgb(1, 0.62, 0.06, 0.08)
-    cr.set_source(g)
-    cr.fill_preserve()
-    cr.set_source_rgb(*GOLD)
-    cr.set_line_width(1.6)
-    cr.stroke()
-    cr.move_to(-48, -12)
-    cr.curve_to(-20, -8, 10, -8, 40, -12)
-    cr.stroke()
+def _gift_lid(P, paper, ribbon):
+    cr = P.cr
+    W, H, D = 12.0, 10.0, 3.0
+    P.fill(lambda: (cr.move_to(-0.6, -H), cr.line_to(W + 0.6, -H), cr.line_to(W + D + 0.6, -H - 2),
+                    cr.line_to(D - 0.6, -H - 2), cr.close_path()), _mul(paper, 1.2))
+    P.fill(lambda: (cr.move_to(W / 2 - 1, -H), cr.line_to(W / 2 + 1, -H),
+                    cr.line_to(W / 2 + 1 + D * 0.5, -H - 2), cr.line_to(W / 2 - 1 + D * 0.5, -H - 2),
+                    cr.close_path()), ribbon, outline=False)
+    bx, by = W / 2 + 0.8, -H - 1.6
+    for s in (-1, 1):
+        P.fill(P.ellipse(bx + s * 2.0, by - 1.0, 2.1, 1.3, s * 0.45), ribbon)
+        P.line([(bx, by), (bx + s * 1.6, by + 1.8)], _mul(ribbon, 0.85), 0.7, outline=False)
+    P.fill(lambda: cr.arc(bx, by - 0.4, 0.9, 0, 2 * math.pi), _mul(ribbon, 0.8))
 
 
-def _santa(cr, wave_frame):
-    """Kızakta oturan Noel Baba; wave_frame verilirse sağ eli havada sallanır."""
-    cr.set_line_cap(cairo.LINE_CAP_ROUND)
-    # çuval (arkada)
-    cr.save()
-    cr.translate(-34, -40)
-    cr.scale(17, 15)
-    cr.arc(0, 0, 1, 0, 2 * math.pi)
-    cr.restore()
-    cr.set_source_rgb(0.62, 0.44, 0.26)
-    cr.fill()
-    for (px, py, w, h, col) in ((-44, -60, 9, 8, (0.25, 0.6, 0.9)), (-33, -63, 8, 9, (0.35, 0.75, 0.35)),
-                                (-25, -58, 8, 7, (0.95, 0.75, 0.2))):
-        cr.rectangle(px, py, w, h)
-        cr.set_source_rgb(*col)
-        cr.fill()
-        cr.rectangle(px + w / 2 - 1, py, 2, h)
-        cr.set_source_rgb(1, 1, 1)
-        cr.fill()
-    cr.move_to(-46, -52)
-    cr.curve_to(-40, -56, -28, -56, -22, -52)
-    cr.set_source_rgb(0.48, 0.32, 0.18)
-    cr.set_line_width(2.2)
-    cr.stroke()
-    # gövde (kırmızı ceket)
-    cr.save()
-    cr.translate(0, -34)
-    cr.scale(15, 16)
-    cr.arc(0, 0, 1, 0, 2 * math.pi)
-    cr.restore()
-    cr.set_source_rgb(*COAT)
-    cr.fill()
-    cr.rectangle(-15, -30, 30, 4)
-    cr.set_source_rgb(0.12, 0.10, 0.10)
-    cr.fill()
-    cr.rectangle(-3, -31, 6, 6)
-    cr.set_source_rgb(*GOLD)
-    cr.fill()
-    cr.rectangle(-1.2, -50, 2.4, 18)
-    cr.set_source_rgb(*FUR)
-    cr.fill()
-    # dizginleri tutan sol kol (öne)
-    cr.set_source_rgb(*COAT_DARK)
-    cr.set_line_width(6)
-    cr.move_to(6, -40)
-    cr.line_to(20, -30)
-    cr.stroke()
-    cr.arc(21, -30, 3.4, 0, 2 * math.pi)
-    cr.set_source_rgb(0.15, 0.12, 0.12)
-    cr.fill()
-    # sağ kol: el sallıyorsa yukarıda
-    if wave_frame is not None:
-        ang = -1.9 + 0.35 * math.sin(wave_frame / FRAMES * 4 * math.pi)
-        ex, ey = -6 + math.cos(ang) * 18, -44 + math.sin(ang) * 18
-        cr.set_source_rgb(*COAT)
-        cr.set_line_width(6)
-        cr.move_to(-6, -44)
-        cr.line_to(ex, ey)
-        cr.stroke()
-        cr.arc(ex, ey, 3.6, 0, 2 * math.pi)
-        cr.set_source_rgb(0.15, 0.12, 0.12)
-        cr.fill()
-    # baş: yüz, sakal, şapka
-    cr.arc(2, -56, 8, 0, 2 * math.pi)
-    cr.set_source_rgb(*SKIN)
-    cr.fill()
-    cr.move_to(-7, -56)
-    cr.curve_to(-8, -42, 12, -42, 11, -56)
-    cr.curve_to(8, -51, -4, -51, -7, -56)
-    cr.set_source_rgb(*FUR)
-    cr.fill()
-    cr.arc(5, -57.5, 1.1, 0, 2 * math.pi)
-    cr.set_source_rgb(0.1, 0.08, 0.08)
-    cr.fill()
-    cr.arc(8.5, -55, 2.2, 0, 2 * math.pi)
-    cr.set_source_rgb(0.95, 0.60, 0.55)
-    cr.fill()
-    cr.move_to(-8, -61)
-    cr.curve_to(-6, -74, 6, -76, 12, -70)
-    cr.curve_to(16, -67, 18, -64, 19, -62)
-    cr.line_to(11, -61)
-    cr.close_path()
-    cr.set_source_rgb(*COAT)
-    cr.fill()
-    cr.arc(19, -61, 3, 0, 2 * math.pi)
-    cr.set_source_rgb(*FUR)
-    cr.fill()
-    cr.save()
-    cr.translate(2, -62)
-    cr.scale(11, 3)
-    cr.arc(0, 0, 1, 0, 2 * math.pi)
-    cr.restore()
-    cr.fill()
+def _gift_sprites(k):
+    """(gövde, kapak) yüzeyleri; kutunun alt ortası yüzeyde (GIFT_OX+7.5, GIFT_OY)."""
+    if k not in _GIFT_CACHE:
+        paper, ribbon, kind = GIFT_KINDS[k]
 
+        def body(cr):
+            cr.translate(GIFT_OX, GIFT_OY)
+            _gift_body(_Paint(cr), paper, ribbon, kind)
 
-def _draw_sleigh(cr, phase, wave_frame):
-    """Bütün takım: kızak + Noel Baba + üç geyik ve dizginler (sağa bakar)."""
-    deer = ((110, 0.0), (165, 1.3), (220, 2.5))
-    # dizginler
-    cr.set_source_rgba(0.40, 0.18, 0.10, 0.9)
-    cr.set_line_width(1.2)
-    for dx, off in deer:
-        bob = math.sin((phase + off) * 2) * 1.2
-        cr.move_to(21, -30)
-        cr.curve_to(50, -26, dx - 30, -22, dx + 10, -17 + bob)
-    cr.stroke()
-    _sleigh_body(cr)
-    _santa(cr, wave_frame)
-    for dx, off in deer:
-        _reindeer(cr, dx, -2, phase + off)
+        def lid(cr):
+            cr.translate(GIFT_OX, GIFT_OY)
+            _gift_lid(_Paint(cr), paper, ribbon)
+        _GIFT_CACHE[k] = (_render(GIFT_W, GIFT_H, body), _render(GIFT_W, GIFT_H, lid))
+    return _GIFT_CACHE[k]
 
 
 def draw_gift(cr, body, resting):
-    """Renkli hediye kutusu + kurdele; açılırken kapak fırlar, batarken kara gömülür."""
-    r = body.r
-    w, h = r * 1.9, r * 1.45
+    """Kutu; açılırken kapak fırlayıp döner, batarken kara gömülür."""
+    surf_body, surf_lid = _gift_sprites(body.id % len(GIFT_KINDS))
+    ax, ay = GIFT_OX + 7.5, GIFT_OY
     x, y = body.x, body.y
-    pal = ((0.85, 0.15, 0.20), (0.20, 0.55, 0.90), (0.25, 0.70, 0.35), (0.65, 0.30, 0.85), (0.98, 0.70, 0.15))
-    rib = ((0.98, 0.85, 0.30), (1.0, 1.0, 1.0), (0.95, 0.20, 0.25), (0.98, 0.85, 0.30), (0.75, 0.10, 0.15))
-    k = body.id % len(pal)
-    alpha = 1.0
-    sink = 0.0
+    alpha, sink = 1.0, 0.0
     if body.sink_t > 0:
         p = min(1.0, body.sink_t / 1.6)
-        sink = p * (h + r * 0.6)
+        sink = p * 18
         alpha = 1.0 - p * 0.6
-    opening = body.open_t > 0
-    p_open = min(1.0, body.open_t / 0.7) if opening else 0.0
+    p_open = min(1.0, body.open_t / 0.7) if body.open_t > 0 else 0.0
     cr.save()
     if sink:
-        cr.rectangle(x - w, y - h * 4, w * 2, h * 4)     # kar yüzeyinin altı görünmez
+        cr.rectangle(x - 20, y - 60, 40, 60)     # kar yüzeyinin altı görünmez
         cr.clip()
-    cr.push_group()
-    cr.translate(x, y + sink)
-    box_a = 1.0 - p_open
-    if box_a > 0:
-        cr.rectangle(-w / 2, -h, w, h)
-        cr.set_source_rgba(*pal[k], box_a)
-        cr.fill()
-        cr.rectangle(-w * 0.09, -h, w * 0.18, h)
-        cr.set_source_rgba(*rib[k], box_a)
-        cr.fill()
-    # kapak + fiyonk (açılınca yukarı fırlayıp döner)
+    cr.set_source_surface(surf_body, x - ax, y + sink - ay)
+    cr.paint_with_alpha(alpha * (1.0 - p_open))
     cr.save()
-    if opening:
-        cr.translate(p_open * r * 0.8, -h - p_open * r * 3.0)
-        cr.rotate(p_open * 1.2)
-        cr.translate(0, h)
-    lid_a = 1.0 - max(0.0, p_open - 0.5) * 2
-    cr.rectangle(-w / 2 - 2, -h - r * 0.35, w + 4, r * 0.38)
-    cr.set_source_rgba(*[c * 0.85 for c in pal[k]], lid_a)
-    cr.fill()
-    cr.rectangle(-w * 0.09, -h - r * 0.35, w * 0.18, r * 0.38)
-    cr.set_source_rgba(*rib[k], lid_a)
-    cr.fill()
-    for sx in (-1, 1):
-        cr.save()
-        cr.translate(sx * r * 0.32, -h - r * 0.55)
-        cr.rotate(sx * 0.5)
-        cr.scale(r * 0.36, r * 0.2)
-        cr.arc(0, 0, 1, 0, 2 * math.pi)
-        cr.restore()
-        cr.set_source_rgba(*rib[k], lid_a)
-        cr.fill()
+    cr.translate(x + p_open * 6, y + sink - p_open * 22)
+    cr.rotate(p_open * 1.2)
+    cr.set_source_surface(surf_lid, -ax, -ay)
+    cr.paint_with_alpha(alpha * (1.0 - max(0.0, p_open - 0.5) * 2))
     cr.restore()
-    cr.pop_group_to_source()
-    cr.paint_with_alpha(alpha)
     cr.restore()
