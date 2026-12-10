@@ -1,11 +1,13 @@
-# desktop-snow — Linux Masaüstüne Kar Yağdırma (Ubuntu / GNOME)
+# Linux Desktop Season Theme — Linux Masaüstüne Kar, Sonbahar Yaprağı ve Kiraz Çiçeği (Ubuntu / GNOME)
 
 Ubuntu ve GNOME masaüstü için pencerelerin üstünde biriken, etkileşimli bir masaüstü kar
 efekti: kartopu yuvarlayın, kardan adam yapın, küçük bir kar küreme aracının yığınları
 temizlemesini izleyin. Ayrıca sonbahar yaprak dökümü ve ilkbahar kiraz çiçeği. xsnow'a modern
 bir alternatif.
 
-[![Son sürüm](https://img.shields.io/github/v/release/MehmetOKUYAR/desktop-snow)](https://github.com/MehmetOKUYAR/desktop-snow/releases/latest)
+Uygulamanın, komutun ve Debian paketinin adı `desktop-snow`.
+
+[![Son sürüm](https://img.shields.io/github/v/release/MehmetOKUYAR/linux-desktop-season-theme)](https://github.com/MehmetOKUYAR/linux-desktop-season-theme/releases/latest)
 [![Lisans: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Platform: Linux | X11](https://img.shields.io/badge/platform-Linux%20%7C%20X11-lightgrey)
 ![Python 3](https://img.shields.io/badge/python-3-3776AB?logo=python&logoColor=white)
@@ -14,7 +16,7 @@ bir alternatif.
 
 ![Ubuntu masaüstünde pencerelerin üstünde biriken kar, kardan adam ve kar küreme aracı](docs/demo.gif)
 
-**[.deb dosyasını indirin](https://github.com/MehmetOKUYAR/desktop-snow/releases/latest)**, sonra:
+**[.deb dosyasını indirin](https://github.com/MehmetOKUYAR/linux-desktop-season-theme/releases/latest)**, sonra:
 
 ```bash
 sudo apt install ./desktop-snow_1.2.0_all.deb && desktop-snow &
@@ -52,7 +54,7 @@ geçer, katman odak almaz. Sade bir kış ya da Linux yılbaşı teması olarak 
 çalışıyor (orada Xorg oturumu seçilmeli). **Debian** (GNOME, Xorg) ve **Linux Mint (X11)**
 üzerinde de çalışması beklenir, ama denenmedi.
 
-1. [Son sürüm sayfasından](https://github.com/MehmetOKUYAR/desktop-snow/releases/latest)
+1. [Son sürüm sayfasından](https://github.com/MehmetOKUYAR/linux-desktop-season-theme/releases/latest)
    `desktop-snow_1.2.0_all.deb` ve `SHA256SUMS` dosyalarını indirin.
 2. Kurun ve başlatın:
 
@@ -70,8 +72,8 @@ Uygulama menüsünden **Masaüstü Karı**'nı da açabilirsiniz. İlk çalışt
 ```bash
 sudo apt install python3-gi python3-gi-cairo python3-cairo python3-numpy \
     gir1.2-gtk-3.0 gir1.2-wnck-3.0 gir1.2-ayatanaappindicator3-0.1 x11-utils
-git clone https://github.com/MehmetOKUYAR/desktop-snow.git
-cd desktop-snow
+git clone https://github.com/MehmetOKUYAR/linux-desktop-season-theme.git
+cd linux-desktop-season-theme
 ./desktop-snow
 ```
 
@@ -168,7 +170,7 @@ azalır. Ekranın yalnız değişen kısımları yeniden çizilir.
 ## SSS
 
 **Ubuntu masaüstüne nasıl kar yağdırırım?**
-[Son sürüm sayfasından](https://github.com/MehmetOKUYAR/desktop-snow/releases/latest) `.deb`
+[Son sürüm sayfasından](https://github.com/MehmetOKUYAR/linux-desktop-season-theme/releases/latest) `.deb`
 dosyasını kurup `desktop-snow` çalıştırın ya da uygulama menüsünden *Masaüstü Karı*'nı açın.
 Xorg oturumu gerekir.
 

@@ -1,10 +1,12 @@
-# desktop-snow — Falling Snow on Your Linux Desktop (Ubuntu / GNOME)
+# Linux Desktop Season Theme — Falling Snow, Autumn Leaves & Cherry Blossoms on Your Ubuntu / GNOME Desktop
 
 Interactive falling snow for the Ubuntu and GNOME desktop that piles up on your windows:
 roll snowballs, build snowmen and watch a little snowplow clear the piles, plus autumn
 leaves and spring cherry blossoms. A modern xsnow alternative.
 
-[![Latest release](https://img.shields.io/github/v/release/MehmetOKUYAR/desktop-snow)](https://github.com/MehmetOKUYAR/desktop-snow/releases/latest)
+The app, the command and the Debian package are called `desktop-snow`.
+
+[![Latest release](https://img.shields.io/github/v/release/MehmetOKUYAR/linux-desktop-season-theme)](https://github.com/MehmetOKUYAR/linux-desktop-season-theme/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Platform: Linux | X11](https://img.shields.io/badge/platform-Linux%20%7C%20X11-lightgrey)
 ![Python 3](https://img.shields.io/badge/python-3-3776AB?logo=python&logoColor=white)
@@ -13,7 +15,7 @@ leaves and spring cherry blossoms. A modern xsnow alternative.
 
 ![Snow piling up on windows on the Ubuntu desktop, with a snowman and a snowplow](docs/demo.gif)
 
-**[Download the .deb](https://github.com/MehmetOKUYAR/desktop-snow/releases/latest)**, then:
+**[Download the .deb](https://github.com/MehmetOKUYAR/linux-desktop-season-theme/releases/latest)**, then:
 
 ```bash
 sudo apt install ./desktop-snow_1.2.0_all.deb && desktop-snow &
@@ -54,7 +56,7 @@ Used on **Ubuntu 22.04** (GNOME, Xorg); the package installs and starts on **Ubu
 **Linux Mint (X11)**, but those are untested.
 
 1. Download `desktop-snow_1.2.0_all.deb` and `SHA256SUMS` from the
-   [latest release](https://github.com/MehmetOKUYAR/desktop-snow/releases/latest).
+   [latest release](https://github.com/MehmetOKUYAR/linux-desktop-season-theme/releases/latest).
 2. Install and start it:
 
 ```bash
@@ -71,8 +73,8 @@ to `~/.config/autostart` so the snow starts at login; turn this off from the tra
 ```bash
 sudo apt install python3-gi python3-gi-cairo python3-cairo python3-numpy \
     gir1.2-gtk-3.0 gir1.2-wnck-3.0 gir1.2-ayatanaappindicator3-0.1 x11-utils
-git clone https://github.com/MehmetOKUYAR/desktop-snow.git
-cd desktop-snow
+git clone https://github.com/MehmetOKUYAR/linux-desktop-season-theme.git
+cd linux-desktop-season-theme
 ./desktop-snow
 ```
 
@@ -171,7 +173,7 @@ Only the changed parts of the screen are redrawn.
 ## FAQ
 
 **How do I get snow on my Ubuntu desktop?**
-Install the `.deb` from the [latest release](https://github.com/MehmetOKUYAR/desktop-snow/releases/latest)
+Install the `.deb` from the [latest release](https://github.com/MehmetOKUYAR/linux-desktop-season-theme/releases/latest)
 and run `desktop-snow`, or start *Desktop Snow* from the applications menu. You need an Xorg session.
 
 **Is there an xsnow alternative that piles snow on windows?**
