@@ -40,7 +40,7 @@
   var flakes = [];
   var bits = [];            // short-lived particles (snowball, bursts)
   var balls = [];
-  var running = false, rafId = 0, last = 0, wind = 0, windT = 0;
+  var running = false, rafId = 0, last = 0, lastMeasure = 0, wind = 0, windT = 0;
 
   function resizeCanvas() {
     W = canvas.clientWidth || document.documentElement.clientWidth;
@@ -192,7 +192,7 @@
 
   function draw() {
     // viewport can change without a resize event (mobile toolbars, headless)
-    if (canvas.clientWidth !== W || canvas.clientHeight !== H) resizeCanvas();
+    if (canvas.clientWidth !== W || canvas.clientHeight !== H) { resizeCanvas(); measure(); }
     var sy = window.scrollY, sx = window.scrollX;
     ctx.clearRect(0, 0, W, H);
 
@@ -297,6 +297,9 @@
     if (!running) return;
     var dt = last ? Math.min(0.05, (t - last) / 1000) : 0.016;
     last = t;
+    // re-measure targets twice a second: catches reflows that fire no event
+    // (font swap, viewport set before first layout, late images)
+    if (t - lastMeasure > 500) { lastMeasure = t; measure(); }
     step(dt, t);
     draw();
     rafId = requestAnimationFrame(loop);
