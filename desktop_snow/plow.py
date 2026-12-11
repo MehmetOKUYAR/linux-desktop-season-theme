@@ -281,9 +281,7 @@ class Plow:
             r = b.radii()[0]
             gap = (b.x - r - front) if self.dir > 0 else (front - (b.x + r))
             if b.kind == "gift":
-                if not b.busy and -r <= gap <= 2:
-                    bodies.push_gift(b, pile, front, self.dir)    # kutu ezilmez, itilir
-                continue
+                continue    # kutu itilmez/sürüklenmez: araç önünden geçer, kutu yerinde kalır
             if self.w.plow_smash:
                 if -r <= gap <= 2:
                     if b.shake_t <= 0:
@@ -429,6 +427,36 @@ def heavy_target(world, peak_ratio=0.85, total_ratio=0.35):
         choice = choose_surface(world, None)
         return choice[0] if choice else best_key
     return None
+
+
+class HeavyTrigger:
+    """Çok kar tetiği: aynı birikim için art arda gelmez.
+
+    Kar sürekli yağıp birden çok yüzey dolu kaldığında heavy_target hiç None
+    olmaz; yalnız bekleme süresine bakılırsa araç her çıkıştan COOLDOWN sonra
+    yeniden gelir ve ekrandan hiç ayrılmıyor gibi görünür. Tetik bir kez
+    çalışınca, kar azalıp koşul bir kez kalkana ya da REARM süresi dolana
+    kadar yeniden çalışmaz (düzenli aralık sayacı ayrıca işler).
+    """
+    COOLDOWN = 30.0     # son ziyaretten sonra en az bekleme (s)
+    REARM = 300.0       # koşul hiç kalkmasa da yeniden tetiklenebilme süresi (s)
+
+    def __init__(self):
+        self.armed = True
+
+    def check(self, world, now, last_end):
+        """Gidilecek yüzeyin anahtarı ya da None."""
+        key = heavy_target(world)
+        if key is None:
+            self.armed = True       # birikim bitti: sonraki birikimde yine gelir
+            return None
+        since = now - last_end
+        if since < self.COOLDOWN or (not self.armed and since < self.REARM):
+            return None
+        return key
+
+    def fired(self):
+        self.armed = False
 
 
 def new_plow(world, rng, key=None):

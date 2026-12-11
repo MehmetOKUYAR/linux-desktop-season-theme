@@ -478,17 +478,6 @@ class Bodies:
             self.claim_gift(b)          # çok bekleyen kutuyu da cüce götürür
         return False
 
-    def push_gift(self, b, pile, edge_x, direction):
-        """Küreyici kutuyu ezmez, önünde iter; yüzeyin ucundan çıkınca düşer."""
-        r = b.r
-        b.offset = edge_x + direction * (r + 1) - pile.x
-        if not (0 <= b.offset < pile.width):
-            self._fall(b)
-            b.vx = direction * 90.0
-        else:
-            b.x = pile.x + b.offset
-        self._mark(b)
-
     def nearest_snowman(self, x, y):
         men = [b for b in self.items if b.kind == SNOWMAN and b.state == REST]
         if not men:

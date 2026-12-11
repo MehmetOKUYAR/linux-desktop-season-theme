@@ -21,7 +21,7 @@ from .lights import Lights, STYLES as LIGHT_STYLES  # noqa: E402
 from . import seasons  # noqa: E402
 from .i18n import _  # noqa: E402
 from . import state  # noqa: E402
-from .plow import heavy_target, new_plow  # noqa: E402
+from .plow import HeavyTrigger, new_plow  # noqa: E402
 from .tray import Tray  # noqa: E402
 from .bodies import BALL, GIFT, REST  # noqa: E402
 from .config import Settings  # noqa: E402
@@ -36,7 +36,6 @@ INPUT_CHUNK = 16    # tıklama bölgesinde yığın parça genişliği (kolon)
 INPUT_STEP = 6      # tıklama bölgesi yüksekliği bu adıma yuvarlanır (px)
 SAVE_DELAY = 3.0    # değişiklikten sonra kaydetme gecikmesi (s)
 PASSIVE_MS = 16         # boş masaüstünde basılıyken yoklama aralığı (~60 Hz)
-HEAVY_COOLDOWN = 30.0   # çok kar tetiği için son ziyaretten sonra bekleme (s)
 SEASON_FADE = 2.5       # mevsim değişince eskisinin solma süresi (s)
 SANTA_FIRST = 60.0      # açılıştan sonra ilk Noel Baba geçişi (s)
 
@@ -107,6 +106,7 @@ class SnowApp:
         self._plow_due = None   # bir sonraki araç geçişi (run'da kurulur)
         self._last_plow = 0.0
         self._last_plow_end = -1e9      # son ziyaretin bittiği an
+        self._heavy = HeavyTrigger()    # çok kar tetiği (art arda gelmez)
         self._root = Gdk.get_default_root_window()
         self._btn_prev = False          # önceki karede sol tuş basılı mıydı
         self._passive = False           # boş masaüstünde başlayan basış izleniyor mu
@@ -521,11 +521,13 @@ class SnowApp:
         if self._plow_due is not None and now >= self._plow_due:
             self.send_plow()
             return
-        # çok kar: son ziyaretten en az 30 sn sonra hemen o yığına gelir
-        if self.prefs.get("plow_on_heavy", True) and now - self._last_plow_end >= HEAVY_COOLDOWN:
-            key = heavy_target(self.world)
+        # çok kar: son ziyaretten en az 30 sn sonra o yığına gelir; aynı birikim için bir kez
+        if self.prefs.get("plow_on_heavy", True):
+            key = self._heavy.check(self.world, now, self._last_plow_end)
             if key is not None:
                 self.send_plow(key)
+                if self.plow is not None:
+                    self._heavy.fired()
 
     # ------------------------------------------------------------------
     # Fare: kartopu ve kardan adam
