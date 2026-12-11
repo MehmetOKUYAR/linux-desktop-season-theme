@@ -34,7 +34,7 @@ package are called `desktop-snow`.
 **[Download the .deb](https://github.com/MehmetOKUYAR/linux-desktop-season-theme/releases/latest)**, then:
 
 ```bash
-sudo apt install ./desktop-snow_1.3.1_all.deb && desktop-snow &
+sudo apt install ./desktop-snow_1.3.2_all.deb && desktop-snow &
 ```
 
 If you want snow on your Linux desktop this winter, desktop-snow is a small desktop snow
@@ -75,13 +75,13 @@ Used on **Ubuntu 22.04** (GNOME, Xorg); the package installs and starts on **Ubu
 (use the Xorg session there). It should also work on **Debian** with GNOME on Xorg and on
 **Linux Mint (X11)**, but those are untested.
 
-1. Download `desktop-snow_1.3.1_all.deb` and `SHA256SUMS` from the
+1. Download `desktop-snow_1.3.2_all.deb` and `SHA256SUMS` from the
    [latest release](https://github.com/MehmetOKUYAR/linux-desktop-season-theme/releases/latest).
 2. Install and start it:
 
 ```bash
 sha256sum -c SHA256SUMS            # optional: verify the download
-sudo apt install ./desktop-snow_1.3.1_all.deb
+sudo apt install ./desktop-snow_1.3.2_all.deb
 desktop-snow &
 ```
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.2 - 2026-12-11
+
+- **Fix:** in heavy snow the snowplow came back every 30 seconds and seemed never to leave the
+  screen. It now comes once for the same snow buildup (it can come again when the buildup
+  clears or after 5 minutes); the regular interval works as before.
+- The snowplow no longer pushes or drags presents; it drives past them and they stay where
+  they landed.
+
 ## 1.3.1 - 2026-12-11
 
 - **Fix:** the snowplow no longer gets stuck when the window it is clearing is minimized or
