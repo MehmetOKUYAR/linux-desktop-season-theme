@@ -1,11 +1,16 @@
-# Linux Desktop Season Theme — Linux Masaüstüne Kar, Sonbahar Yaprağı ve Kiraz Çiçeği (Ubuntu / GNOME)
+# Ubuntu Kar Teması — Linux için Masaüstü Karı, Noel Işıkları ve Noel Baba
 
-Ubuntu ve GNOME masaüstü için pencerelerin üstünde biriken, etkileşimli bir masaüstü kar
-efekti: kartopu yuvarlayın, kardan adam yapın, küçük bir kar küreme aracının yığınları
-temizlemesini izleyin. Ayrıca sonbahar yaprak dökümü ve ilkbahar kiraz çiçeği. xsnow'a modern
-bir alternatif.
+Linux masaüstünüze kar yağdıran ve karı pencerelerinizin üstünde biriktiren etkileşimli bir Ubuntu kar teması (Ubuntu snow theme).
 
-Uygulamanın, komutun ve Debian paketinin adı `desktop-snow`.
+Ubuntu / GNOME için bir masaüstü kar efekti: kar pencerelerin arkasından yağar ve üst
+kenarlarında birikir; kartopu yuvarlayıp kardan adam yapabilir, küçük bir kar küreme aracının
+yığınları temizlemesini izleyebilirsiniz. Noel Baba'nın kızağı hediye bırakır, ekranın üst
+kenarında Noel ışıkları parlar. Yılın geri kalanı için sonbahar yaprakları ve ilkbahar kiraz
+çiçekleri de var. X11 üzerinde compositing yapan GNOME masaüstü için xsnow'a modern bir
+alternatif.
+
+Deponun adı `linux-desktop-season-theme`; uygulamanın, komutun ve Debian paketinin adı
+`desktop-snow`.
 
 [![Son sürüm](https://img.shields.io/github/v/release/MehmetOKUYAR/linux-desktop-season-theme)](https://github.com/MehmetOKUYAR/linux-desktop-season-theme/releases/latest)
 [![Lisans: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -16,17 +21,28 @@ Uygulamanın, komutun ve Debian paketinin adı `desktop-snow`.
 
 ![Ubuntu masaüstünde pencerelerin üstünde biriken kar, kardan adam ve kar küreme aracı](docs/demo.gif)
 
+## Özellikler
+
+- Pencere başlıklarında ve ekranın altında biriken, pencere taşınınca dökülen kar
+- Fareyle yapılan kartopları ve kardan adamlar
+- Yığınları temizleyen küçük bir kar küreme aracı
+- Hediye bırakan Noel Baba kızağı ve fazla hediyeleri götüren Noel cücesi
+- Ekranın üst kenarında ve pencerelerin üstünde Noel ışıkları
+- Rüzgâr: kapalı, hafif ya da güçlü; sola, sağa ya da kendiliğinden dönen
+- Sonbahar yaprakları ve ilkbahar kiraz çiçekleri (ya da aya göre *Otomatik*)
+- Tıklamalar uygulamalarınıza geçer; düşük işlemci kullanımı; Türkçe ve İngilizce tepsi menüsü
+
 **[.deb dosyasını indirin](https://github.com/MehmetOKUYAR/linux-desktop-season-theme/releases/latest)**, sonra:
 
 ```bash
-sudo apt install ./desktop-snow_1.2.0_all.deb && desktop-snow &
+sudo apt install ./desktop-snow_1.3.0_all.deb && desktop-snow &
 ```
 
 Ubuntu masaüstüne kar yağdırmak istiyorsanız desktop-snow pencerelerinizin üstünde, işinize
 karışmadan duran küçük bir masaüstü kar efektidir. Tıklamalar doğrudan uygulamalarınıza
 geçer, katman odak almaz. Sade bir kış ya da Linux yılbaşı teması olarak kullanılabilir.
 
-## Özellikler
+## Özellik ayrıntıları
 
 - **GNOME için kar yağışı:** kar pencerelerin arkasından yağar, her pencerenin görünen üst
   kenarında (istemci taraflı çerçeveler dahil) ve dock'un üstünde, ekranın altında birikir.
@@ -59,12 +75,12 @@ geçer, katman odak almaz. Sade bir kış ya da Linux yılbaşı teması olarak 
 üzerinde de çalışması beklenir, ama denenmedi.
 
 1. [Son sürüm sayfasından](https://github.com/MehmetOKUYAR/linux-desktop-season-theme/releases/latest)
-   `desktop-snow_1.2.0_all.deb` ve `SHA256SUMS` dosyalarını indirin.
+   `desktop-snow_1.3.0_all.deb` ve `SHA256SUMS` dosyalarını indirin.
 2. Kurun ve başlatın:
 
 ```bash
 sha256sum -c SHA256SUMS            # isteğe bağlı: indirmeyi doğrula
-sudo apt install ./desktop-snow_1.2.0_all.deb
+sudo apt install ./desktop-snow_1.3.0_all.deb
 desktop-snow &
 ```
 
@@ -187,8 +203,8 @@ komutu `x11` yazmalı.
 
 ## Performans (işlemci / bellek)
 
-Varsayılan ayarlarla (30 fps) 1080p ekranda bir işlemci çekirdeğinin yaklaşık %5–8'i ve
-60–70 MB bellek; duraklatılmışken yaklaşık %0. `--fps 24` ya da daha düşük yoğunlukla daha da
+Varsayılan ayarlarla (30 fps) 1080p ekranda, Noel ışıkları ve Noel Baba ziyaretleri dahil bir
+işlemci çekirdeğinin yaklaşık %10'u ve 60–70 MB bellek; duraklatılmışken yaklaşık %0. `--fps 24` ya da daha düşük yoğunlukla daha da
 azalır. Ekranın yalnız değişen kısımları yeniden çizilir.
 
 ## SSS
@@ -198,13 +214,20 @@ azalır. Ekranın yalnız değişen kısımları yeniden çizilir.
 dosyasını kurup `desktop-snow` çalıştırın ya da uygulama menüsünden *Masaüstü Karı*'nı açın.
 Xorg oturumu gerekir.
 
-**Pencerelerin üstünde kar biriktiren bir xsnow alternatifi var mı?**
-Evet, desktop-snow bunu yapar: kar her pencerenin görünen üst kenarında ve ekranın altında
+**xsnow alternatifi mi?**
+Evet. xsnow gibi masaüstüne kar yağdırır; ayrıca kar her pencerenin görünen üst kenarında ve ekranın altında
 birikir, pencereyi taşıyınca dökülür ve compositing yapan GNOME masaüstüyle çalışır.
 
 **Wayland'de çalışır mı?**
 Hayır. Wayland'de program bir mesajla kapanır. Giriş ekranında "Ubuntu on Xorg" seçin
 (bkz. [Gereksinimler](#gereksinimler-x11--xorg--wayland-desteklenmez)).
+
+**Bilgisayarımı yavaşlatır mı?**
+Fark edilir biçimde değil: 1080p ekranda bir çekirdeğin yaklaşık %10'u ve 70 MB civarı bellek;
+duraklatılmışken ya da tam ekran pencere varken yaklaşık %0 (bkz. *Performans* bölümü).
+
+**Nasıl kaldırırım?**
+`desktop-snow --quit`, ardından `sudo apt remove desktop-snow`. Bkz. [Kaldırma](#kaldırma).
 
 **Kar durdu, neden?**
 Tam ekran bir pencere (video, oyun) ya da kilit ekranı yağışı durdurur. Tepsi menüsündeki
@@ -235,3 +258,5 @@ MIT, bkz. [LICENSE](LICENSE). Değişiklikler [CHANGELOG.md](CHANGELOG.md) dosya
 Demo arka planı: Ubuntu varsayılan duvar kâğıdı (`warty-final-ubuntu.png`) © Canonical Ltd,
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). `docs/` altındaki demo GIF ve
 ekran görüntüsü de aynı lisansla paylaşılır.
+
+Canonical ya da Ubuntu projesiyle bağlantılı değildir.

@@ -1,10 +1,15 @@
-# Linux Desktop Season Theme — Falling Snow, Autumn Leaves & Cherry Blossoms on Your Ubuntu / GNOME Desktop
+# Ubuntu Snow Theme — Desktop Snow, Christmas Lights & Santa for Linux
 
-Interactive falling snow for the Ubuntu and GNOME desktop that piles up on your windows:
-roll snowballs, build snowmen and watch a little snowplow clear the piles, plus autumn
-leaves and spring cherry blossoms. A modern xsnow alternative.
+An interactive Ubuntu snow theme that puts snow on your Linux desktop and lets it pile up on your windows.
 
-The app, the command and the Debian package are called `desktop-snow`.
+This is a desktop snow effect for Ubuntu / GNOME: snow falls behind your windows and settles
+on their top edges, you can roll snowballs and build snowmen, a little snowplow clears the
+piles, Santa's sleigh drops presents and Christmas lights glow along the top of the screen.
+Autumn leaves and spring cherry blossoms are included for the rest of the year. Think of it
+as a modern xsnow alternative for a compositing GNOME desktop on X11.
+
+The repository is called `linux-desktop-season-theme`; the app, the command and the Debian
+package are called `desktop-snow`.
 
 [![Latest release](https://img.shields.io/github/v/release/MehmetOKUYAR/linux-desktop-season-theme)](https://github.com/MehmetOKUYAR/linux-desktop-season-theme/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -15,10 +20,21 @@ The app, the command and the Debian package are called `desktop-snow`.
 
 ![Snow piling up on windows on the Ubuntu desktop, with a snowman and a snowplow](docs/demo.gif)
 
+## Features
+
+- Snow that piles up on window title bars and the bottom of the screen, and slides off when a window moves
+- Snowballs and snowmen you build with the mouse
+- A little snowplow that clears the piles
+- Santa's sleigh dropping presents, and a Christmas elf who carries the extra ones away
+- Christmas lights along the top of the screen and on your windows
+- Wind: off, light or strong, left, right or changing on its own
+- Autumn leaves and spring cherry blossoms (or *Auto* by month)
+- Clicks pass through to your apps; low CPU use; English and Turkish tray menu
+
 **[Download the .deb](https://github.com/MehmetOKUYAR/linux-desktop-season-theme/releases/latest)**, then:
 
 ```bash
-sudo apt install ./desktop-snow_1.2.0_all.deb && desktop-snow &
+sudo apt install ./desktop-snow_1.3.0_all.deb && desktop-snow &
 ```
 
 If you want snow on your Linux desktop this winter, desktop-snow is a small desktop snow
@@ -26,7 +42,7 @@ effect that lives on top of your windows without getting in the way. Clicks pass
 through to your applications, and the overlay never takes focus. It makes a quiet
 winter or holiday desktop decoration, for example an Ubuntu Christmas desktop.
 
-## Features
+## Feature details
 
 - **Snowfall for GNOME** that falls behind your windows and settles on the visible top edge
   of every window (client-side decorations handled) and along the bottom of the screen,
@@ -59,13 +75,13 @@ Used on **Ubuntu 22.04** (GNOME, Xorg); the package installs and starts on **Ubu
 (use the Xorg session there). It should also work on **Debian** with GNOME on Xorg and on
 **Linux Mint (X11)**, but those are untested.
 
-1. Download `desktop-snow_1.2.0_all.deb` and `SHA256SUMS` from the
+1. Download `desktop-snow_1.3.0_all.deb` and `SHA256SUMS` from the
    [latest release](https://github.com/MehmetOKUYAR/linux-desktop-season-theme/releases/latest).
 2. Install and start it:
 
 ```bash
 sha256sum -c SHA256SUMS            # optional: verify the download
-sudo apt install ./desktop-snow_1.2.0_all.deb
+sudo apt install ./desktop-snow_1.3.0_all.deb
 desktop-snow &
 ```
 
@@ -189,8 +205,8 @@ bottom-right corner and choose **"Ubuntu on Xorg"** (or "GNOME on Xorg"). Log in
 
 ## Performance (CPU / RAM)
 
-About 5–8% of one CPU core and 60–70 MB of RAM at the default settings (30 fps) on a 1080p
-screen, and about 0% while paused. Use `--fps 24` or a lower intensity to reduce it further.
+About 10% of one CPU core and 60–70 MB of RAM at the default settings (30 fps) on a 1080p
+screen, including the Christmas lights and Santa's visits, and about 0% while paused. Use `--fps 24` or a lower intensity to reduce it further.
 Only the changed parts of the screen are redrawn.
 
 ## FAQ
@@ -199,14 +215,21 @@ Only the changed parts of the screen are redrawn.
 Install the `.deb` from the [latest release](https://github.com/MehmetOKUYAR/linux-desktop-season-theme/releases/latest)
 and run `desktop-snow`, or start *Desktop Snow* from the applications menu. You need an Xorg session.
 
-**Is there an xsnow alternative that piles snow on windows?**
-Yes, that is what desktop-snow does: snow settles on the visible top edge of each window and
+**Is it an xsnow alternative?**
+Yes. Like xsnow it puts falling snow on your desktop, and in addition snow settles on the visible top edge of each window and
 on the bottom of the screen, slides off when you move a window, and works with a compositing
 GNOME desktop.
 
 **Does it work on Wayland?**
 No. The program exits with a message on Wayland. Switch to "Ubuntu on Xorg" on the login
 screen (see [Requirements](#requirements-x11--xorg--wayland-not-supported)).
+
+**Does it slow my computer?**
+Not noticeably: about 10% of one CPU core and around 70 MB of RAM on a 1080p screen, and
+about 0% while paused or behind a fullscreen window. See [Performance](#performance-cpu--ram).
+
+**How do I uninstall?**
+Run `desktop-snow --quit`, then `sudo apt remove desktop-snow`. See [Uninstall](#uninstall).
 
 **Snow stopped falling. Why?**
 A fullscreen window (video, game) or the lock screen pauses it. Also check *Pause/Resume* and
@@ -237,3 +260,5 @@ MIT, see [LICENSE](LICENSE). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 Demo background: Ubuntu default wallpaper (`warty-final-ubuntu.png`) © Canonical Ltd,
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The demo GIF and screenshot
 in `docs/` are shared under the same license.
+
+Not affiliated with Canonical or the Ubuntu project.
