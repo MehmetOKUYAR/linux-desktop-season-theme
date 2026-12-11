@@ -154,6 +154,10 @@ class Plow:
             self.vy = 0.0
             return
         if not pile.shown:
+            # pencere küçültüldü ya da başka çalışma alanında kaldı: yük yığına
+            # bırakılır, ziyaret biter (yoksa app.plow dolu kalır, araç bir daha gelmez)
+            self._unload_here(pile)
+            self.fade_out = True
             return
         self.x = pile.x + self.offset
         self.y = float(pile.y)
