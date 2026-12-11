@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://mehmetokuyar.github.io/linux-desktop-season-theme/sitemap.xml

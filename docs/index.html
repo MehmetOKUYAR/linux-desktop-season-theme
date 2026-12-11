@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ubuntu Snow Theme — Desktop Snow, Christmas Lights &amp; Santa for Linux</title>
+<meta name="description" content="Falling snow that piles up on your Ubuntu and GNOME windows, with snowmen, Santa's sleigh and Christmas lights. A free, open source xsnow alternative.">
+<link rel="canonical" href="https://mehmetokuyar.github.io/linux-desktop-season-theme/">
+<meta name="theme-color" content="#14213a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2314213a'/%3E%3Cg stroke='%23eef4fb' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M16 5v22M6.5 10.5l19 11M6.5 21.5l19-11'/%3E%3C/g%3E%3C/svg%3E">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="desktop-snow">
+<meta property="og:title" content="Ubuntu Snow Theme — Desktop Snow for Linux">
+<meta property="og:description" content="Snow that piles up on your windows, snowmen, Santa's sleigh, Christmas lights, autumn leaves and cherry blossoms for Ubuntu and GNOME on X11.">
+<meta property="og:url" content="https://mehmetokuyar.github.io/linux-desktop-season-theme/">
+<meta property="og:image" content="https://mehmetokuyar.github.io/linux-desktop-season-theme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Snow piled on application windows on a Linux desktop">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Ubuntu Snow Theme — Desktop Snow for Linux">
+<meta name="twitter:description" content="Snow that piles up on your windows, snowmen, Santa's sleigh and Christmas lights for Ubuntu and GNOME on X11. Free and open source.">
+<meta name="twitter:image" content="https://mehmetokuyar.github.io/linux-desktop-season-theme/social-preview.png">
+
+<link rel="stylesheet" href="site.css">
+<script src="site.js" defer></script>
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "desktop-snow",
+  "alternateName": ["Linux Desktop Season Theme", "Ubuntu Snow Theme"],
+  "description": "Interactive falling snow for the Ubuntu and GNOME desktop that piles up on your windows, with snowballs, snowmen, a snowplow, Santa's sleigh, Christmas lights, wind, autumn leaves and spring cherry blossoms.",
+  "operatingSystem": "Linux (Ubuntu, Debian; X11 / Xorg)",
+  "applicationCategory": "DesktopEnhancementApplication",
+  "softwareVersion": "1.3.0",
+  "downloadUrl": "https://github.com/MehmetOKUYAR/linux-desktop-season-theme/releases/latest",
+  "installUrl": "https://github.com/MehmetOKUYAR/linux-desktop-season-theme/releases/latest",
+  "url": "https://mehmetokuyar.github.io/linux-desktop-season-theme/",
+  "sameAs": "https://github.com/MehmetOKUYAR/linux-desktop-season-theme",
+  "screenshot": "https://mehmetokuyar.github.io/linux-desktop-season-theme/screenshot.png",
+  "image": "https://mehmetokuyar.github.io/linux-desktop-season-theme/social-preview.png",
+  "license": "https://opensource.org/licenses/MIT",
+  "isAccessibleForFree": true,
+  "memoryRequirements": "about 70 MB",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "author": { "@type": "Person", "name": "MehmetOKUYAR", "url": "https://github.com/MehmetOKUYAR" }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Does desktop-snow work on Wayland?",
+      "acceptedAnswer": { "@type": "Answer", "text": "No. It needs an X11 (Xorg) session, because a Wayland app cannot place a click-through overlay above other windows or read their positions. On Ubuntu, log out, click the gear icon on the login screen and choose \"Ubuntu on Xorg\"." }
+    },
+    {
+      "@type": "Question",
+      "name": "Is desktop-snow an xsnow alternative?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes. Like xsnow it lets snow fall on your desktop, and it also piles the snow on the visible top edge of each window, lets it slide off when you move a window, and works on a compositing GNOME desktop." }
+    },
+    {
+      "@type": "Question",
+      "name": "How much CPU and memory does it use?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Under 10% of one CPU core and about 60 to 70 MB of RAM at the default 30 fps on a 1080p screen, and almost nothing while paused. Use --fps 24 or a lower intensity to reduce it further." }
+    },
+    {
+      "@type": "Question",
+      "name": "How do I uninstall desktop-snow?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Run desktop-snow --quit, then sudo apt remove desktop-snow. Your settings stay in ~/.config/desktop-snow; delete that folder too if you want a clean removal." }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I still click my windows through the snow?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes. Clicks are only caught on piled snow, snowballs, snowmen and the snowplow. Everywhere else they reach the window underneath, and the overlay never takes focus." }
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<canvas id="snow" aria-hidden="true"></canvas>
+
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="#top" aria-label="desktop-snow, back to top">
+      <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><g stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M16 4v24M5.6 10l20.8 12M5.6 22l20.8-12"/></g></svg>
+      desktop-snow
+    </a>
+    <nav aria-label="Sections">
+      <a href="#seasons">Seasons</a>
+      <a href="#features">Features</a>
+      <a href="#install">Install</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero" id="top">
+    <div class="wrap">
+      <h1><span class="w" data-pile>Ubuntu</span> <span class="w" data-pile>Snow</span> <span class="w" data-pile>Theme</span></h1>
+      <p class="lede">Snow falls on your Linux desktop and piles up on top of your windows, like it is doing on this page right now.</p>
+      <div class="actions">
+        <a class="btn btn-main" data-pile href="https://github.com/MehmetOKUYAR/linux-desktop-season-theme/releases/latest">
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></svg>
+          Download .deb
+        </a>
+        <a class="btn btn-ghost" data-pile href="https://github.com/MehmetOKUYAR/linux-desktop-season-theme">
+          <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+          View on GitHub
+        </a>
+      </div>
+      <p class="facts">Free and open source under the MIT license. Version 1.3.0, for Ubuntu 22.04 and 24.04 on Xorg.</p>
+      <p class="hint" id="hint">Click an empty spot to throw a snowball at the piles.</p>
+    </div>
+  </section>
+
+  <section class="demo" aria-label="Demo">
+    <div class="wrap">
+      <figure class="window" data-pile>
+        <div class="titlebar" aria-hidden="true"><span></span><span></span><span></span><b>desktop-snow</b></div>
+        <img src="demo.gif" width="720" height="405" fetchpriority="low" alt="Snow piling up on windows on an Ubuntu desktop, with a snowman and a little snowplow clearing the piles">
+      </figure>
+      <p class="caption">Snow settles on the visible top edge of every window and along the bottom of the screen. Clicks pass straight through to your apps.</p>
+    </div>
+  </section>
+
+  <section id="seasons" class="seasons">
+    <div class="wrap">
+      <h2><span data-pile>One app, three seasons</span></h2>
+      <p class="sub">Pick a season from the tray menu, or let <em>Auto</em> follow the calendar.</p>
+      <div class="season-grid">
+        <figure class="season winter">
+          <img data-pile src="santa.gif" width="640" height="360" loading="lazy" decoding="async" alt="Santa's sleigh with reindeer flying over the desktop and dropping presents">
+          <figcaption>
+            <h3>Winter</h3>
+            <p>Snow piles on your windows. Roll snowballs, stack a snowman, and watch Santa's sleigh drop presents that a little elf carries away.</p>
+          </figcaption>
+        </figure>
+        <figure class="season autumn">
+          <img data-pile src="autumn.gif" width="720" height="405" loading="lazy" decoding="async" alt="Red, orange and yellow autumn leaves falling and piling up on desktop windows">
+          <figcaption>
+            <h3>Autumn</h3>
+            <p>Leaves tumble down and pile up. Rake them into a heap, scatter it with a click, or let the leaf blower clear them.</p>
+          </figcaption>
+        </figure>
+        <figure class="season spring">
+          <img data-pile src="spring.gif" width="720" height="405" loading="lazy" decoding="async" alt="A cherry blossom branch in the screen corner with pink petals drifting across the desktop">
+          <figcaption>
+            <h3>Spring</h3>
+            <p>A cherry branch sways in the corner and drops pink petals. Shake the mouse near it to loosen more.</p>
+          </figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="features" class="features">
+    <div class="wrap feat-layout">
+      <div class="feat-text">
+        <h2><span data-pile>What it does</span></h2>
+        <dl class="feat-list">
+          <div><dt>Snow that stays on windows</dt><dd>It settles on each window's top edge, never falls through, and slides off when you move, minimize or close a window.</dd></div>
+          <div><dt>Snowballs and snowmen</dt><dd>Hold and drag on snow to roll a ball, throw it, stack three to build a snowman. Snowmen are remembered between sessions.</dd></div>
+          <div><dt>A tiny snowplow</dt><dd>It visits every few minutes, pushes the piles to the edge and hops down to lower windows. Drag it, or click to turn it around.</dd></div>
+          <div><dt>Christmas lights and wind</dt><dd>Softly glowing bulbs hang along the top of the screen. Light or strong wind with gusts blows the snow sideways.</dd></div>
+          <div><dt>Stays out of your way</dt><dd>Clicks reach your apps, it never takes focus, and it pauses over fullscreen video and games and while the screen is locked.</dd></div>
+          <div><dt>Light on resources</dt><dd>Under 10% of one CPU core and about 70 MB of RAM. Pause from the tray and it uses nothing.</dd></div>
+        </dl>
+      </div>
+      <figure class="feat-shot">
+        <img data-pile src="lights.gif" width="640" height="360" loading="lazy" decoding="async" alt="Christmas lights hanging along the top of the screen while windblown snow falls">
+        <figcaption>Christmas lights and windblown snow in version 1.3.0.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="install" class="install">
+    <div class="wrap">
+      <h2><span data-pile>Install on Ubuntu or Debian</span></h2>
+      <ol class="steps">
+        <li>Download <code>desktop-snow_1.3.0_all.deb</code> from the <a href="https://github.com/MehmetOKUYAR/linux-desktop-season-theme/releases/latest">latest release</a>.</li>
+        <li>In the folder where you saved it, install it:
+          <div class="cmd" data-pile>
+            <pre><code id="cmd-install">sudo apt install ./desktop-snow_1.3.0_all.deb</code></pre>
+            <button class="copy" type="button" data-copy="cmd-install" aria-label="Copy install command">Copy</button>
+          </div>
+        </li>
+        <li>Start <strong>Desktop Snow</strong> from the applications menu, or run <code>desktop-snow &amp;</code>. It starts at login from then on; you can turn that off in the tray menu.</li>
+      </ol>
+      <p class="note">You need an <strong>Xorg session</strong>. <code>echo $XDG_SESSION_TYPE</code> should print <code>x11</code>. Tested on Ubuntu 22.04 and 24.04; Debian and Linux Mint on X11 should work but are untested. To run from source, see the <a href="https://github.com/MehmetOKUYAR/linux-desktop-season-theme#run-from-source">README</a>.</p>
+    </div>
+  </section>
+
+  <section id="faq" class="faq">
+    <div class="wrap">
+      <h2><span data-pile>Questions</span></h2>
+      <details data-pile>
+        <summary>Does it work on Wayland?</summary>
+        <p>No. It needs an X11 (Xorg) session, because a Wayland app cannot place a click-through overlay above other windows or read their positions. Log out, click the gear icon in the bottom-right corner of the login screen and choose <strong>Ubuntu on Xorg</strong> (or GNOME on Xorg). On Wayland the program exits with a message.</p>
+      </details>
+      <details data-pile>
+        <summary>Is it an xsnow alternative?</summary>
+        <p>Yes. Snow falls on your desktop like in xsnow, and it also piles up on the visible top edge of each window, slides off when you move a window, and works on a compositing GNOME desktop.</p>
+      </details>
+      <details data-pile>
+        <summary>How much CPU and memory does it use?</summary>
+        <p>Under 10% of one CPU core and about 60–70 MB of RAM at the default 30 fps on a 1080p screen, and almost nothing while paused. Use <code>--fps 24</code> or a lower intensity to reduce it further.</p>
+      </details>
+      <details data-pile>
+        <summary>Can I still click my windows?</summary>
+        <p>Yes. Clicks are only caught on piled snow, snowballs, snowmen and the snowplow. Everywhere else they reach the window underneath.</p>
+      </details>
+      <details data-pile>
+        <summary>How do I uninstall it?</summary>
+        <div class="cmd">
+          <pre><code id="cmd-remove">desktop-snow --quit
+sudo apt remove desktop-snow</code></pre>
+          <button class="copy" type="button" data-copy="cmd-remove" aria-label="Copy uninstall commands">Copy</button>
+        </div>
+        <p>Your settings stay in <code>~/.config/desktop-snow</code>; delete that folder too for a clean removal.</p>
+      </details>
+    </div>
+  </section>
+</main>
+
+<footer class="foot" data-pile>
+  <div class="wrap foot-row">
+    <p>desktop-snow is free software under the <a href="https://github.com/MehmetOKUYAR/linux-desktop-season-theme/blob/main/LICENSE">MIT license</a>, made by <a href="https://github.com/MehmetOKUYAR">MehmetOKUYAR</a>. <a href="https://github.com/MehmetOKUYAR/linux-desktop-season-theme">Source on GitHub</a>.</p>
+    <p class="fine">Not affiliated with Canonical or the Ubuntu project. Demo recordings use the Ubuntu default wallpaper © Canonical Ltd, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
+  </div>
+</footer>
+</body>
+</html>
