@@ -35,7 +35,7 @@ Deponun adı `linux-desktop-season-theme`; uygulamanın, komutun ve Debian paket
 **[.deb dosyasını indirin](https://github.com/MehmetOKUYAR/linux-desktop-season-theme/releases/latest)**, sonra:
 
 ```bash
-sudo apt install ./desktop-snow_1.3.0_all.deb && desktop-snow &
+sudo apt install ./desktop-snow_1.3.1_all.deb && desktop-snow &
 ```
 
 Ubuntu masaüstüne kar yağdırmak istiyorsanız desktop-snow pencerelerinizin üstünde, işinize
@@ -75,12 +75,12 @@ geçer, katman odak almaz. Sade bir kış ya da Linux yılbaşı teması olarak 
 üzerinde de çalışması beklenir, ama denenmedi.
 
 1. [Son sürüm sayfasından](https://github.com/MehmetOKUYAR/linux-desktop-season-theme/releases/latest)
-   `desktop-snow_1.3.0_all.deb` ve `SHA256SUMS` dosyalarını indirin.
+   `desktop-snow_1.3.1_all.deb` ve `SHA256SUMS` dosyalarını indirin.
 2. Kurun ve başlatın:
 
 ```bash
 sha256sum -c SHA256SUMS            # isteğe bağlı: indirmeyi doğrula
-sudo apt install ./desktop-snow_1.3.0_all.deb
+sudo apt install ./desktop-snow_1.3.1_all.deb
 desktop-snow &
 ```
 

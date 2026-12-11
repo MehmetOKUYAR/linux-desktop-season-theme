@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.1 - 2026-12-11
+
+- **Fix:** the snowplow no longer gets stuck when the window it is clearing is minimized or
+  left on another workspace. It drops its load on that pile and fades out, and later visits
+  (timer and the tray's *Send the snowplow now*) work again.
+
 ## 1.3.0 - 2026-12-11
 
 - **Christmas lights** (winter only): a string of small, glowing bulbs hangs in two or three
