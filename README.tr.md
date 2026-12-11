@@ -153,6 +153,8 @@ belirler. *Otomatik*'te rüzgâr yavaşça yön ve güç değiştirir, ara sıra
 Kar, yaprak ve petaller rüzgârla sürüklenir; kiraz dalı ve ışıklar salınır. Varsayılan Hafif
 ve Otomatik'tir.
 
+![Ubuntu masaüstünde Noel ışıkları ve rüzgârla savrulan kar](docs/lights.gif)
+
 ## Tepsi menüsü
 
 Duraklat/Devam et (her şeyi gizler ve dondurur; yeniden açılışta da korunur), Mevsim (Kış,

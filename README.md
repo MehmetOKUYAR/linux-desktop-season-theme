@@ -155,6 +155,8 @@ Auto). With *Auto* the wind turns and changes strength slowly, with an occasiona
 leaves and petals drift with it, and the cherry branch and the lights sway. The default is
 Light and Auto.
 
+![Christmas lights and windblown snow on the Ubuntu desktop](docs/lights.gif)
+
 ## Tray menu
 
 Pause/Resume (hides and freezes everything; kept across restarts), Season (Winter, Autumn,
