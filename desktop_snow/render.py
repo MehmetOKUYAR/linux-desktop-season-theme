@@ -4,7 +4,7 @@ import math
 import cairo
 import numpy as np
 
-from . import branch
+from . import branch, snowman
 
 SPRITE_BINS = 10
 ROT_BINS = 16           # yaprak/petal sprite'larında dönüş adımı
@@ -503,41 +503,30 @@ def _stick_arm(cr, x0, y0, x1, y1, width, side):
         cr.stroke()
 
 
-def draw_snowman(cr, body, resting: bool):
-    """Alt orta noktası (body.x, body.y) olan sevimli kardan adam."""
-    rs = body.radii()
-    r0, r1, r2 = rs[0], rs[1], rs[2]
-    # hediyeden gelen atkı rengi ve şapka
-    scarf, scarf_dark = SCARVES[int(body.extras.get("scarf", 0)) % len(SCARVES)]
-    s = body.pop_scale()
-    cr.save()
-    cr.translate(body.x, body.y)
-    cr.scale(s, s)
+def _snowman_centers(body):
+    """Alt orta nokta (0, 0) iken üç topun (merkez y, yarıçap) değerleri."""
+    return [(cy - body.y, r) for _, cy, r in body.centers()]
+
+
+def _snowman_base(cr, body, resting):
+    """Durağan alt kısım: gölge, iki top ve düğmeler."""
+    (c0, r0), (c1, r1), _ = _snowman_centers(body)
     if resting:
         _contact_shadow(cr, 0, 0, r0)
-    c0 = -r0
-    c1 = c0 - (r0 + r1) * 0.82
-    c2 = c1 - (r1 + r2) * 0.82
-
-    # Dal kollar (orta topun arkasında)
-    aw = max(1.8, r1 * 0.075)
-    _stick_arm(cr, -r1 * 0.6, c1 - r1 * 0.15, -r1 * 2.2, c1 - r1 * 0.95, aw, -1)
-    _stick_arm(cr, r1 * 0.6, c1 - r1 * 0.15, r1 * 2.15, c1 - r1 * 0.75, aw, 1)
-
     _snow_sphere(cr, 0, c0, r0)
     _snow_sphere(cr, 0, c1, r1)
-
-    # Düğmeler
     for k, dy in enumerate((-0.45, -0.05, 0.38)):
         br = max(1.2, r1 * (0.085 - 0.008 * k))
         cr.arc(0, c1 + r1 * dy, br, 0, 2 * math.pi)
         cr.set_source_rgb(*COAL)
         cr.fill()
 
-    # Baş
-    _snow_sphere(cr, 0, c2, r2)
 
-    # Atkı: boyun bandı + sarkan uç
+def _snowman_scarf(cr, body):
+    """Atkı: boyun bandı + sarkan uç; oynayan başın gövdeyle birleşimini örter."""
+    _, (_, r1), (c2, r2) = _snowman_centers(body)
+    # hediyeden gelen atkı rengi
+    scarf, scarf_dark = SCARVES[int(body.extras.get("scarf", 0)) % len(SCARVES)]
     neck = c2 + r2 * 0.88
     band_h = max(3.0, r2 * 0.32)
     cr.save()
@@ -582,41 +571,150 @@ def draw_snowman(cr, body, resting: bool):
     cr.set_line_width(max(0.8, band_h * 0.18))
     cr.stroke()
 
-    if body.extras.get("hat"):
-        _top_hat(cr, c2 - r2 * 0.72, r2)
 
-    # Yüz: gözler, yanaklar, havuç burun, gülümseme
+def _snowman_eyes(cr, r, pose):
+    """Gözler (baş merkezi 0, 0): bebek imlece kayar, göz sınırından çıkmaz."""
+    eye_r = r * 0.19
+    small = eye_r < 2.0         # küçük boyda göz akı seçilmez: yalnız kömür nokta oynar
+    if small:
+        pupil_r = max(1.2, r * 0.1)
+        eye_r = pupil_r + r * 0.1
+    else:
+        pupil_r = max(1.2, r * 0.105)
+    ox, oy = snowman.pupil_offset(pose.look_x, pose.look_y, eye_r * 0.94, pupil_r)
     for sx in (-1, 1):
-        ex, ey = sx * r2 * 0.33, c2 - r2 * 0.2
-        cr.arc(ex, ey, max(1.3, r2 * 0.1), 0, 2 * math.pi)
+        cr.save()
+        cr.translate(sx * r * 0.33, -r * 0.2)
+        if pose.lid < 0.3:
+            # kapalı göz: aşağı kavisli koyu çizgi
+            cr.arc(0, -eye_r * 0.5, eye_r, math.radians(35), math.radians(145))
+            cr.set_source_rgb(*COAL)
+            cr.set_line_width(max(1.0, r * 0.06))
+            cr.stroke()
+            cr.restore()
+            continue
+        cr.scale(1.0, pose.lid)
+        if not small:
+            cr.arc(0, 0, eye_r, 0, 2 * math.pi)
+            cr.set_source_rgb(1, 1, 1)
+            cr.fill_preserve()
+            cr.set_source_rgba(0.30, 0.36, 0.48, 0.85)
+            cr.set_line_width(max(0.7, r * 0.028))
+            cr.stroke()
+        cr.arc(ox, oy, pupil_r, 0, 2 * math.pi)
         cr.set_source_rgb(*COAL)
         cr.fill()
-        cr.arc(ex - r2 * 0.03, ey - r2 * 0.035, max(0.5, r2 * 0.03), 0, 2 * math.pi)
+        cr.arc(ox - pupil_r * 0.3, oy - pupil_r * 0.35, max(0.5, pupil_r * 0.3), 0, 2 * math.pi)
         cr.set_source_rgba(1, 1, 1, 0.85)
         cr.fill()
+        cr.restore()
+
+
+def _snowman_face(cr, r, pose):
+    """Yüz (baş merkezi 0, 0): baş döndükçe yüz kayar, havuç imlece uzanır."""
+    cr.save()
+    cr.translate(pose.yaw * r * 0.13, pose.pitch * r * 0.07)
+    for sx in (-1, 1):
         cr.save()
-        cr.translate(sx * r2 * 0.52, c2 + r2 * 0.12)
+        cr.translate(sx * r * 0.52, r * 0.12)
         cr.scale(1.0, 0.6)
-        cr.arc(0, 0, r2 * 0.14, 0, 2 * math.pi)
+        cr.arc(0, 0, r * 0.14, 0, 2 * math.pi)
         cr.restore()
         cr.set_source_rgba(1.0, 0.55, 0.60, 0.35)
         cr.fill()
-    nose = cairo.LinearGradient(0, c2, r2 * 0.75, c2)
-    nose.add_color_stop_rgb(0, 1.0, 0.56, 0.12)
-    nose.add_color_stop_rgb(1, 0.90, 0.38, 0.05)
-    cr.move_to(r2 * 0.02, c2 - r2 * 0.08)
-    cr.curve_to(r2 * 0.3, c2 - r2 * 0.07, r2 * 0.55, c2 - r2 * 0.01, r2 * 0.78, c2 + r2 * 0.05)
-    cr.curve_to(r2 * 0.5, c2 + r2 * 0.08, r2 * 0.3, c2 + r2 * 0.1, r2 * 0.02, c2 + r2 * 0.1)
-    cr.close_path()
-    cr.set_source(nose)
-    cr.fill()
     for k in range(5):
         a = math.radians(35 + k * 27.5)
-        mx = math.cos(a) * r2 * 0.42
-        my = c2 + r2 * 0.05 + math.sin(a) * r2 * 0.38
-        cr.arc(mx, my, max(0.9, r2 * 0.05), 0, 2 * math.pi)
+        cr.arc(math.cos(a) * r * 0.42, r * 0.05 + math.sin(a) * r * 0.38, max(0.9, r * 0.05),
+               0, 2 * math.pi)
         cr.set_source_rgb(*COAL)
         cr.fill()
+    _snowman_eyes(cr, r, pose)
+    # havuç: karşıdan bakınca yuvarlak, yana döndükçe uzayan koni
+    by, br = r * 0.02, r * 0.105
+    tx, ty = pose.yaw * r * 0.78, by + r * 0.05 + pose.pitch * r * 0.22
+    d = math.hypot(tx, ty - by)
+    if d > br:
+        nose = cairo.LinearGradient(0, by, tx, ty)
+        nose.add_color_stop_rgb(0, 1.0, 0.56, 0.12)
+        nose.add_color_stop_rgb(1, 0.90, 0.38, 0.05)
+        cr.set_source(nose)
+        # uçtan taban çemberine teğetler
+        a, half = math.atan2(ty - by, tx), math.acos(br / d)
+        cr.arc(0, by, br, a + half, a - half + 2 * math.pi)
+        cr.line_to(tx, ty)
+        cr.close_path()
+    else:
+        cr.set_source_rgb(1.0, 0.56, 0.12)
+        cr.arc(0, by, br, 0, 2 * math.pi)
+    cr.fill()
+    cr.restore()
+
+
+def _snowman_art(cr, body, resting):
+    """Durağan parçaları (gövde, baş küresi, atkı) bir kez çizip saklar: [(yüzey, sol, üst)]."""
+    (_, r0), (c1, r1), (c2, r2) = _snowman_centers(body)
+    key = (r0, r1, r2, body.extras.get("scarf", 0), resting)
+    if body.art is not None and body.art[0] == key:
+        return body.art[1]
+    parts = []
+    for paint, (x0, y0, x1, y1) in (
+            (lambda c: _snowman_base(c, body, resting), (-r0, c1 - r1, r0, r0 * 0.2)),
+            (lambda c: _snow_sphere(c, 0, 0, r2), (-r2, -r2, r2, r2)),
+            (lambda c: _snowman_scarf(c, body),
+             (-r2 * 1.1, c2 + r2 * 0.4, r2 * 1.1 + r1 * 0.2, c2 + r2 * 1.4 + r1 + 3))):
+        left, top = math.floor(x0) - 3, math.floor(y0) - 3
+        surf = cr.get_target().create_similar(cairo.CONTENT_COLOR_ALPHA,
+                                              math.ceil(x1) + 3 - left, math.ceil(y1) + 3 - top)
+        c = cairo.Context(surf)
+        c.translate(-left, -top)
+        paint(c)
+        parts.append((surf, left, top))
+    body.art = (key, parts)
+    return parts
+
+
+def draw_snowman(cr, body, resting: bool):
+    """Alt orta noktası (body.x, body.y) olan sevimli kardan adam; duruşu body.life verir."""
+    _, (c1, r1), (c2, r2) = _snowman_centers(body)
+    pose = body.life.pose
+    s = body.pop_scale()
+    # doğuş animasyonunda ölçek her kare değişir: önbellek yerine doğrudan çizilir
+    art = _snowman_art(cr, body, resting) if body.pop_t <= 0 else None
+
+    def part(i, paint):
+        if art is None:
+            paint()
+            return
+        surf, left, top = art[i]
+        cr.set_source_surface(surf, left, top)
+        cr.paint()
+
+    cr.save()
+    if art is None:
+        cr.translate(body.x, body.y)
+        cr.scale(s, s)
+    else:
+        cr.translate(round(body.x), round(body.y))     # önbellek tam piksele oturur, bulanmaz
+
+    # Dal kollar (orta topun arkasında), omuzdan döner
+    aw = max(1.8, r1 * 0.075)
+    for side, angle, length in ((-1, pose.arm_l, snowman.ARM_LEN[0]), (1, pose.arm_r, snowman.ARM_LEN[1])):
+        x0, y0 = side * r1 * snowman.SHOULDER[0], c1 - r1 * snowman.SHOULDER[1]
+        _stick_arm(cr, x0, y0, x0 + side * math.cos(angle) * length * r1,
+                   y0 - math.sin(angle) * length * r1, aw, side)
+    part(0, lambda: _snowman_base(cr, body, resting))
+
+    # Baş boyundan eğilir; küre simetrik olduğu için yalnız kayar, ışığı yerinde kalır
+    neck = r2 * 0.88
+    cr.save()
+    cr.translate(math.sin(pose.tilt) * neck, c2 + neck - math.cos(pose.tilt) * neck)
+    part(1, lambda: _snow_sphere(cr, 0, 0, r2))
+    cr.rotate(pose.tilt)
+    if body.extras.get("hat"):
+        _top_hat(cr, -r2 * 0.72, r2)
+    _snowman_face(cr, r2, pose)
+    cr.restore()
+    part(2, lambda: _snowman_scarf(cr, body))
     cr.restore()
 
 

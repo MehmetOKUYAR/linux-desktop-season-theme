@@ -9,6 +9,7 @@ import time
 
 import numpy as np
 
+from . import snowman
 from .elf import Elf
 
 BALL, SNOWMAN, GIFT = "ball", "snowman", "gift"
@@ -66,6 +67,8 @@ class Body:
         self.open_t = 0.0       # hediye: açılma animasyonu ilerlemesi (s)
         self.sink_t = 0.0       # hediye: kara batma ilerlemesi (s)
         self.claimed = False    # hediye: bir cüce almaya geliyor
+        self.life = snowman.Life(self.id) if kind == SNOWMAN else None     # canlı duruş
+        self.art = None         # kardan adam: önbellekteki durağan parçalar (render)
 
     @property
     def busy(self):
@@ -121,6 +124,26 @@ class Body:
             pad += int(rs[0] * 2.5)     # açılan kapak yukarı fırlar
         return (int(self.x - half - pad), int(self.y - height - pad),
                 int(2 * half + 2 * pad + 1), int(height + 2 * pad + 4))
+
+    def draw_box(self, live=False):
+        """Çizimin kapladığı kutu; tıklama alanı (bbox) sallanan kolla büyümesin diye ayrıdır.
+
+        live: yalnız hareketli üst kısım (baş, atkı, kollar).
+        """
+        if self.kind != SNOWMAN:
+            return self.bbox()
+        (_, _, r0), (_, c1, r1), (_, c2, r2) = self.centers()
+        s = max(1.0, self.pop_scale())
+        half = max(r1 * 2.45, r2 * 1.35)
+        up = self.y - min(c1 - r1 * 2.0, c2 - r2 * (2.0 if self.extras.get("hat") else 1.15))
+        if live:
+            down = c1 + r1 * 0.35 - self.y
+        else:
+            half, down = max(half, r0), r0 * 0.2    # alt top ve temas gölgesi
+        pad = 4 + (3 if self.shake_t > 0 else 0)
+        x0, x1 = math.floor(self.x - half * s) - pad, math.ceil(self.x + half * s) + pad
+        y0, y1 = math.floor(self.y - up * s) - pad, math.ceil(self.y + down * s) + pad
+        return x0, y0, x1 - x0, y1 - y0
 
     def hit(self, px, py, pad=3.0):
         for cx, cy, r in self.centers():
@@ -195,7 +218,7 @@ class Bodies:
         return any(ox <= px < ox + ow and oy <= py < oy + oh for ox, oy, ow, oh in pile.occluders)
 
     def _mark(self, b):
-        box = b.bbox()
+        box = b.draw_box()
         self.w.dirty_rects.append(box)
         if b.last_box is not None and b.last_box != box:
             self.w.dirty_rects.append(b.last_box)
@@ -523,6 +546,25 @@ class Bodies:
                 self._update_fly(b, dt)
             else:
                 self._update_rest(b)
+            if b.life is not None:
+                self._update_life(b, dt, pointer)
+
+    def _update_life(self, b, dt, pointer):
+        """Duran kardan adam sallanır ve imlece bakar; yalnız üst kısmı yeniden çizilir."""
+        if b.state != REST or b.pop_t > 0 or b.shake_t > 0:
+            b.life.open_eyes()
+            return
+        pile = self.surface_pile(b)
+        if pile is None or not pile.shown:
+            return
+        x, y, w, h = box = b.draw_box(live=True)
+        if any(ox <= x and oy <= y and ox + ow >= x + w and oy + oh >= y + h
+               for ox, oy, ow, oh in pile.occluders):
+            return              # tamamen bir pencerenin arkasında
+        _, (_, _, r1), (cx, cy, r2) = b.centers()
+        target = None if pointer is None else snowman.look_vector(pointer[0] - cx, pointer[1] - cy, r2)
+        if b.life.advance(dt, target, r1, r2):
+            self.w.dirty_rects.append(box)
 
     def _update_debris(self, dt):
         """Saçılan süsler: düşer, ilk yüzeye konar, birkaç saniye sonra kaybolur."""

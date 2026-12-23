@@ -855,7 +855,7 @@ class SnowApp:
             pile = bodies.surface_pile(b)
             if pile is None or not pile.shown:
                 continue
-            bx, by, bw, bh = b.bbox()
+            bx, by, bw, bh = b.draw_box()
             if not (bx < x1 and bx + bw > x0 and by < y1 and by + bh > y0):
                 continue
             cr.save()
