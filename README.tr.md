@@ -25,6 +25,7 @@ Deponun adı `linux-desktop-season-theme`; uygulamanın, komutun ve Debian paket
 
 - Pencere başlıklarında ve ekranın altında biriken, pencere taşınınca dökülen kar
 - Fareyle yapılan kartopları ve kardan adamlar
+- El sallayan, göz kırpan ve gözleriyle fare imlecini izleyen canlı kardan adamlar
 - Yığınları temizleyen küçük bir kar küreme aracı
 - Hediye bırakan Noel Baba kızağı ve fazla hediyeleri götüren Noel cücesi
 - Ekranın üst kenarında ve pencerelerin üstünde Noel ışıkları
@@ -35,7 +36,7 @@ Deponun adı `linux-desktop-season-theme`; uygulamanın, komutun ve Debian paket
 **[.deb dosyasını indirin](https://github.com/MehmetOKUYAR/linux-desktop-season-theme/releases/latest)**, sonra:
 
 ```bash
-sudo apt install ./desktop-snow_1.3.2_all.deb && desktop-snow &
+sudo apt install ./desktop-snow_1.4.0_all.deb && desktop-snow &
 ```
 
 Ubuntu masaüstüne kar yağdırmak istiyorsanız desktop-snow pencerelerinizin üstünde, işinize
@@ -52,7 +53,8 @@ geçer, katman odak almaz. Sade bir kış ya da Linux yılbaşı teması olarak 
 - **Kartopu:** karın üstünde sol tuşa basılı tutup sürükleyin (en çok ~60 px yarıçap).
   Hızlı bırakınca fırlar, yavaş bırakınca düşer.
 - **Kardan adam:** üç top üst üste gelince gözleri, havuç burnu, düğmeleri, dal kolları ve
-  atkısıyla kardan adam olur. Çift tıklama dağıtır. Kardan adamlar oturumlar arasında saklanır.
+  atkısıyla kardan adam olur. Kollarını sallar, ara sıra el sallar, göz kırpar; gözleri ve
+  başı fare imlecini izler. Çift tıklama dağıtır. Kardan adamlar oturumlar arasında saklanır.
 - **Kar küreme aracı:** birkaç dakikada bir gelir, karı iter, kenardan döker, alttaki
   yüzeylere zıplar. Bir yığın çok yükselince de gelir. Sürüklenebilir, tıklayınca yön
   değiştirir. İsterseniz kardan adamları yıkar.
@@ -75,12 +77,12 @@ geçer, katman odak almaz. Sade bir kış ya da Linux yılbaşı teması olarak 
 üzerinde de çalışması beklenir, ama denenmedi.
 
 1. [Son sürüm sayfasından](https://github.com/MehmetOKUYAR/linux-desktop-season-theme/releases/latest)
-   `desktop-snow_1.3.2_all.deb` ve `SHA256SUMS` dosyalarını indirin.
+   `desktop-snow_1.4.0_all.deb` ve `SHA256SUMS` dosyalarını indirin.
 2. Kurun ve başlatın:
 
 ```bash
 sha256sum -c SHA256SUMS            # isteğe bağlı: indirmeyi doğrula
-sudo apt install ./desktop-snow_1.3.2_all.deb
+sudo apt install ./desktop-snow_1.4.0_all.deb
 desktop-snow &
 ```
 
@@ -124,6 +126,8 @@ Tek örnek çalışır; ikinci çağrı komutunu çalışan örneğe iletir.
 - **Kardan adam:** bir topu başka bir topun üstüne bırakın; üçüncü top kardan adam yapar.
 - **Taşıma:** duran topu, kardan adamı ya da aracı tutup başka yere bırakın.
 - **Dağıtma:** topa ya da kardan adama çift tıklayın.
+
+![Ubuntu masaüstünde el sallayan ve gözleriyle fare imlecini izleyen kardan adamlar](docs/snowman.gif)
 
 ## Mevsimler (kış karı, sonbahar yaprak dökümü, ilkbahar kiraz çiçeği)
 

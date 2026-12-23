@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0 - 2026-12-23
+
+- **Living snowmen:** standing snowmen sway their twig arms and wave now and then, first with
+  one arm, then with the other. Their eyes and head follow the mouse pointer, and they blink
+  once in a while. Each one moves at its own pace. Only the moving upper part is redrawn, and
+  the clickable area has not changed.
+
 ## 1.3.2 - 2026-12-11
 
 - **Fix:** in heavy snow the snowplow came back every 30 seconds and seemed never to leave the

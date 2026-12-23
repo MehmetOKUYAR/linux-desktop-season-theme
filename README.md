@@ -24,6 +24,7 @@ package are called `desktop-snow`.
 
 - Snow that piles up on window title bars and the bottom of the screen, and slides off when a window moves
 - Snowballs and snowmen you build with the mouse
+- Living snowmen that wave, blink and follow the mouse pointer with their eyes
 - A little snowplow that clears the piles
 - Santa's sleigh dropping presents, and a Christmas elf who carries the extra ones away
 - Christmas lights along the top of the screen and on your windows
@@ -34,7 +35,7 @@ package are called `desktop-snow`.
 **[Download the .deb](https://github.com/MehmetOKUYAR/linux-desktop-season-theme/releases/latest)**, then:
 
 ```bash
-sudo apt install ./desktop-snow_1.3.2_all.deb && desktop-snow &
+sudo apt install ./desktop-snow_1.4.0_all.deb && desktop-snow &
 ```
 
 If you want snow on your Linux desktop this winter, desktop-snow is a small desktop snow
@@ -53,7 +54,9 @@ winter or holiday desktop decoration, for example an Ubuntu Christmas desktop.
 - **Snowballs:** hold the left button on snow and drag to roll a ball (up to ~60 px radius).
   Release fast to throw it, slowly to drop it.
 - **Snowmen:** stack three balls to build a snowman with eyes, a carrot nose, buttons, twig
-  arms and a scarf. Double-click to break one up. Snowmen are remembered between sessions.
+  arms and a scarf. They sway their arms, wave now and then, blink, and turn their eyes and
+  head towards the mouse pointer. Double-click to break one up. Snowmen are remembered
+  between sessions.
 - **Snowplow:** visits every few minutes, pushes the snow, dumps it at the edge and hops down
   to lower surfaces. It also comes when a pile gets too high. Drag it anywhere, click it to
   turn it around. It can knock snowmen down (optional).
@@ -75,13 +78,13 @@ Used on **Ubuntu 22.04** (GNOME, Xorg); the package installs and starts on **Ubu
 (use the Xorg session there). It should also work on **Debian** with GNOME on Xorg and on
 **Linux Mint (X11)**, but those are untested.
 
-1. Download `desktop-snow_1.3.2_all.deb` and `SHA256SUMS` from the
+1. Download `desktop-snow_1.4.0_all.deb` and `SHA256SUMS` from the
    [latest release](https://github.com/MehmetOKUYAR/linux-desktop-season-theme/releases/latest).
 2. Install and start it:
 
 ```bash
 sha256sum -c SHA256SUMS            # optional: verify the download
-sudo apt install ./desktop-snow_1.3.2_all.deb
+sudo apt install ./desktop-snow_1.4.0_all.deb
 desktop-snow &
 ```
 
@@ -126,6 +129,8 @@ Only one instance runs; a second call passes its command to the running one.
 - **Build a snowman:** drop a ball on top of another; the third ball makes a snowman.
 - **Move things:** grab a resting ball, a snowman or the snowplow and drop it elsewhere.
 - **Break up:** double-click a ball or a snowman.
+
+![Snowmen waving and following the mouse pointer with their eyes on the Ubuntu desktop](docs/snowman.gif)
 
 ## Seasons (winter snow, autumn leaves, spring cherry blossoms)
 
